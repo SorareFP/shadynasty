@@ -5,7 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadArchive } from '../src/archive.mjs';
 import { userTeams, activeSeason } from '../src/model.mjs';
-import { teamFile, depthFile } from '../src/html.mjs';
+import { teamFile, depthFile, portalFile, portalData, hasPortal } from '../src/html.mjs';
+import * as portal from '../src/pages/portal.mjs';
 import * as depth from '../src/pages/depth.mjs';
 import * as home from '../src/pages/home.mjs';
 import * as team from '../src/pages/team.mjs';
@@ -29,12 +30,16 @@ export async function build({ dataDir, outDir }) {
   for (const t of userTeams(season)) {
     files[teamFile(t)] = team.render(archive, t.teamId);
     files[depthFile(t)] = depth.render(archive, t.teamId);
+    if (hasPortal(season)) {
+      files[portalFile(t)] = portal.render(archive, t.teamId, portalData(t));
+      files[portalData(t)] = JSON.stringify(portal.rows(archive, t.teamId));
+    }
   }
 
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
   for (const [name, content] of Object.entries(files)) await writeFile(join(outDir, name), content);
-  for (const asset of ['style.css', 'recruits.js']) {
+  for (const asset of ['style.css', 'recruits.js', 'portal.js']) {
     await copyFile(join(ROOT, 'assets', asset), join(outDir, asset));
     files[asset] = true;
   }

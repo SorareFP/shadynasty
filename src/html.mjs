@@ -2,6 +2,7 @@
 
 import { userTeams, activeSeason } from './model.mjs';
 import { DEFAULT_TEAM } from './config.mjs';
+import { portalCapture } from './portal.mjs';
 
 export const DASH = '—';
 
@@ -21,6 +22,9 @@ export function slug(name) {
 
 export const teamFile = (team) => `team-${slug(team.name)}.html`;
 export const depthFile = (team) => `depth-${slug(team.name)}.html`;
+export const portalFile = (team) => `portal-${slug(team.name)}.html`;
+export const portalData = (team) => `portal-${slug(team.name)}.json`;
+export const hasPortal = (season) => Boolean(portalCapture(season) && season?.portalPlayers?.players);
 
 export function navItems(archive) {
   const season = activeSeason(archive);
@@ -32,6 +36,7 @@ export function navItems(archive) {
     { key: 'h2h', label: 'Head-to-head', href: 'head-to-head.html' },
     ...(mine ? [{ key: 'depth', label: 'Depth chart', href: depthFile(mine) }] : []),
     { key: 'recruiting', label: 'Recruiting', href: 'recruiting.html' },
+    ...(mine && hasPortal(season) ? [{ key: 'portal', label: 'Transfer portal', href: portalFile(mine) }] : []),
     { key: 'history', label: 'History', href: 'history.html' },
   ];
 }

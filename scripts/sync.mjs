@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ApiError, createClient } from './api.mjs';
+import { fetchPortalPlayers, latestPortal } from './portal.mjs';
 
 export const LEAGUE_ID = 'cfb27-738435';
 const DATASETS = ['schedule', 'rankings', 'postseason', 'recruiting', 'coaches', 'awards'];
@@ -87,7 +88,7 @@ function requireData(response, what) {
 const userTeamIds = (schedule) => (schedule?.teams ?? []).filter((t) => t.userControlled).map((t) => t.teamId);
 
 // Fetches one season into memory and returns the merged files to write.
-async function fetchSeason({ client, league, dataDir, year, rosterTeamIds }) {
+async function fetchSeason({ client, league, dataDir, year, rosterTeamIds, portalDelayMs = null }) {
   const dir = join(dataDir, String(year));
   const base = `/leagues/${league}/seasons/${year}`;
   const files = {};
@@ -112,10 +113,18 @@ async function fetchSeason({ client, league, dataDir, year, rosterTeamIds }) {
     if (!has(roster.players) && existsSync(file)) continue;
     files[file] = roster;
   }
+
+  // Transfer portal: look up the players it names (only when new rosters or new names appear).
+  if (portalDelayMs !== null) {
+    const portal = latestPortal(files[join(dir, 'recruiting.json')]);
+    const portalFile = join(dir, 'portal-players.json');
+    const doc = await fetchPortalPlayers({ client, league, year, portal, archived: await readJson(portalFile), delayMs: portalDelayMs });
+    if (doc) files[portalFile] = doc;
+  }
   return files;
 }
 
-export async function sync({ client, league, dataDir, rosterTeamIds, force = false }) {
+export async function sync({ client, league, dataDir, rosterTeamIds, force = false, portalDelayMs = 1100 }) {
   const leagueDoc = requireData(await client.get(`/leagues/${league}`), 'league');
   const previous = await readJson(join(dataDir, 'league.json'));
   const season = leagueDoc.currentSeason;
@@ -128,7 +137,7 @@ export async function sync({ client, league, dataDir, rosterTeamIds, force = fal
   if (previous?.currentSeason && previous.currentSeason !== season) {
     Object.assign(files, await fetchSeason({ client, league, dataDir, year: previous.currentSeason }));
   }
-  Object.assign(files, await fetchSeason({ client, league, dataDir, year: season, rosterTeamIds }));
+  Object.assign(files, await fetchSeason({ client, league, dataDir, year: season, rosterTeamIds, portalDelayMs }));
 
   // Past seasons only ever gain awards; fetch them until a non-empty copy is archived.
   for (const year of leagueDoc.seasons ?? []) {

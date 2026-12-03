@@ -4,7 +4,7 @@
 // the ratings that the scheme videos say matter there. The weights are this
 // site's own reading of that advice, not something the game reports.
 
-const RATING_LABELS = {
+export const RATING_LABELS = {
   PSPD: 'Speed', PACC: 'Acceleration', PAGI: 'Agility', CODR: 'Change of direction', PSTR: 'Strength',
   PAWR: 'Awareness', PJMP: 'Jumping', PCTH: 'Catching', PLCI: 'Catch in traffic', PLSC: 'Spectacular catch',
   PRRS: 'Short routes', PRRM: 'Medium routes', PRRD: 'Deep routes', PLRL: 'Release', PBSG: 'Block shedding',

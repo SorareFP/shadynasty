@@ -41,6 +41,7 @@ export async function loadArchive(dataDir) {
       recruiting: await readJson(join(s, 'recruiting.json')),
       coaches: await readJson(join(s, 'coaches.json')),
       awards: await readJson(join(s, 'awards.json')),
+      portalPlayers: await readJson(join(s, 'portal-players.json')),
       rosters,
     };
   }

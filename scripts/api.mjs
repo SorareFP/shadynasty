@@ -14,7 +14,18 @@ export function createClient({ token, fetchImpl = fetch, base = DEFAULT_BASE }) 
   if (!token) throw new ApiError('DR_API_TOKEN is not set', 0);
   const scrub = (text) => String(text ?? '').split(token).join('[token]');
 
+  // Over the per-minute limit, wait as long as the API asks (up to a minute) and try once more.
   async function get(path, params) {
+    try {
+      return await getOnce(path, params);
+    } catch (e) {
+      if (e.status !== 429 || e.retryAfter == null) throw e;
+      await new Promise((r) => setTimeout(r, Math.min(60, e.retryAfter) * 1000));
+      return getOnce(path, params);
+    }
+  }
+
+  async function getOnce(path, params) {
     const url = new URL(base + path);
     for (const [k, v] of Object.entries(params ?? {})) {
       if (v !== undefined && v !== null) url.searchParams.set(k, v);
@@ -34,7 +45,10 @@ export function createClient({ token, fetchImpl = fetch, base = DEFAULT_BASE }) 
         const body = await res.json();
         detail = body?.error?.message ?? body?.error?.code ?? '';
       } catch { /* non-JSON error body */ }
-      throw new ApiError(scrub(`${path} returned ${res.status}${detail ? `: ${detail}` : ''}`), res.status);
+      const err = new ApiError(scrub(`${path} returned ${res.status}${detail ? `: ${detail}` : ''}`), res.status);
+      const wait = Number(res.headers?.get?.('retry-after'));
+      if (res.status === 429 && Number.isFinite(wait)) err.retryAfter = wait;
+      throw err;
     }
     return res.json();
   }
