@@ -1,6 +1,9 @@
 import { esc, layout, scroll, num, depthFile, DASH } from '../html.mjs';
 import { userTeams, activeSeason } from '../model.mjs';
 import { depthChart } from '../depth.mjs';
+import { positionChanges } from '../positions.mjs';
+import { portalCapture } from '../portal.mjs';
+import { changesSection } from './position-changes.mjs';
 
 function playerCell(p) {
   if (!p) return `<td class="names muted">${DASH}</td>`;
@@ -39,6 +42,8 @@ export function render(archive, teamId) {
   const chart = depthChart(roster);
   const side = (name) => chart.slots.filter((s) => s.side === name);
   const others = teams.filter((t) => t.teamId !== teamId);
+  const portal = portalCapture(season);
+  const changes = positionChanges(roster, new Set((portal?.portal ?? []).map((e) => String(e.playerId))));
   const leaving = chart.slots.flatMap((s) => s.players.slice(0, 1)).filter((p) => p.leaving).length;
 
   const body = roster?.players?.length
@@ -60,6 +65,7 @@ export function render(archive, teamId) {
   <h2>Specialists</h2>
   ${sideTable(side('special'))}
 </section>
+${changesSection(changes)}
 <section class="quiet">
   <h2>Setting it up in the game</h2>
   <ul class="rules">${LINEUP_NOTES.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>

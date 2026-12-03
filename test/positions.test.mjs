@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { positionChanges, gamePosition } from '../src/positions.mjs';
+
+const ol = (id, name, code, r, extra = {}) => ({
+  playerId: id, name, position: 'OL', positionCode: code, year: 'SO', overall: 80, heightInches: 77, weightPounds: 310,
+  ratings: { PPBK: r.pass, PPBF: r.pass, PPBP: r.pass, PRBK: r.run, PRBP: r.run, PSTR: r.str, PLIB: 70, PAWR: 70,
+    PBSG: r.bsh ?? 40, PLPM: r.pmv ?? 40, PTAK: 40, PLPU: 40 },
+  ...extra,
+});
+const lb = (id, name, code, r, extra = {}) => ({
+  playerId: id, name, position: 'LB', positionCode: code, year: 'JR', overall: 80, heightInches: 74, weightPounds: 230,
+  ratings: { PBSG: r.thump, PLHT: r.thump, PTAK: 80, PLPU: 80, PLZC: r.cover, PLMC: r.cover, PSPD: r.cover, CODR: r.cover, PLPR: 80, PSTR: r.thump, PLPM: r.thump },
+  ...extra,
+});
+const dl = (id, name, strength) => ({
+  playerId: id, name, position: 'DL', positionCode: 12, year: 'SO', overall: 70, weightPounds: 300,
+  ratings: { PSTR: strength, PBSG: strength, PLPM: strength, PTAK: 60, PLPU: 60 },
+});
+
+const roster = {
+  players: [
+    // Tackles and guards: the best pass blocker is listed at guard.
+    ol('1', 'Guard Who Pass Blocks', 6, { pass: 95, run: 70, str: 80 }),
+    ol('2', 'Real Tackle', 5, { pass: 88, run: 75, str: 80 }),
+    ol('3', 'Right Guard', 8, { pass: 80, run: 88, str: 82 }),
+    ol('4', 'Left Guard', 6, { pass: 80, run: 87, str: 82 }),
+    ol('5', 'Center', 7, { pass: 75, run: 80, str: 95 }),
+    ol('6', 'Leaving Senior', 5, { pass: 99, run: 99, str: 99 }, { year: 'SR' }),
+    ol('7', 'Big Backup', 9, { pass: 60, run: 60, str: 92, bsh: 90, pmv: 90 }),
+    // Linebackers: a coverage player listed at SAM, and a thumper listed at MIKE.
+    lb('10', 'Coverage SAM', 13, { thump: 60, cover: 92 }),
+    lb('11', 'Thumper MIKE', 14, { thump: 92, cover: 60 }),
+    lb('12', 'Thumper SAM', 13, { thump: 90, cover: 62 }),
+    lb('13', 'Cover MIKE', 14, { thump: 62, cover: 90 }),
+    lb('14', 'Backup WILL', 15, { thump: 70, cover: 70 }),
+    dl('20', 'Weak Nose', 60), dl('21', 'Weak Tackle', 62), dl('22', 'Okay Tackle', 75),
+  ],
+};
+
+test('position codes map to game positions', () => {
+  assert.equal(gamePosition({ positionCode: 5, position: 'OL' }), 'LT');
+  assert.equal(gamePosition({ positionCode: 13, position: 'LB' }), 'SAM');
+  assert.equal(gamePosition({ positionCode: 99, position: 'LB' }), 'LB');
+});
+
+test('starters move to the spot the best lineup needs them in', () => {
+  const { groups } = positionChanges(roster);
+  const by = (name) => [...groups.OL, ...groups.LB].find((p) => p.name === name);
+  assert.equal(by('Guard Who Pass Blocks').to?.endsWith('T'), true);
+  assert.equal(by('Coverage SAM').to, 'MIKE');
+  assert.equal(by('Thumper MIKE').to, 'SAM');
+  assert.equal(by('Center').to, null);
+});
+
+test('seniors and players in the portal are left out', () => {
+  const { groups } = positionChanges(roster, new Set(['3']));
+  const names = groups.OL.map((p) => p.name);
+  assert.ok(!names.includes('Leaving Senior'));
+  assert.ok(!names.includes('Right Guard'));
+});
+
+test('big linemen who would beat the weakest defensive tackle are suggested', () => {
+  const { crossovers, weakest } = positionChanges(roster);
+  assert.equal(weakest.starter.name, 'Weak Nose');
+  assert.equal(crossovers[0].name, 'Big Backup');
+  assert.ok(crossovers.every((c) => c.gain >= 2));
+  // Linebackers under 250 pounds are never suggested for the line.
+  assert.ok(!crossovers.some((c) => c.listed === 'SAM' || c.listed === 'MIKE'));
+});
