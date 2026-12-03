@@ -4,6 +4,8 @@ import { depthChart } from '../depth.mjs';
 import { positionChanges } from '../positions.mjs';
 import { portalCapture } from '../portal.mjs';
 import { changesSection } from './position-changes.mjs';
+import { incomingSignees, classCommits } from '../incoming.mjs';
+import { incomingSection } from './incoming.mjs';
 
 function playerCell(p) {
   if (!p) return `<td class="names muted">${DASH}</td>`;
@@ -66,6 +68,7 @@ export function render(archive, teamId) {
   ${sideTable(side('special'))}
 </section>
 ${changesSection(changes)}
+${incomingSection(incomingSignees(season, team.name), classCommits(season, team.name), team.name)}
 <section class="quiet">
   <h2>Setting it up in the game</h2>
   <ul class="rules">${LINEUP_NOTES.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
