@@ -33,7 +33,10 @@
     var f = form.elements;
     if (f.group.value && r.group !== f.group.value) return false;
     if (f.slot.value && r.slot !== f.slot.value) return false;
-    if (f.dev.value && !(r.devId >= Number(f.dev.value))) return false;
+    if (f.dev.value === '2or90') {
+      // Star and Elite always; Normal and Impact only when already 90 or better.
+      if (!(r.devId >= 2 || r.overall >= 90)) return false;
+    } else if (f.dev.value && !(r.devId >= Number(f.dev.value))) return false;
     if (f.min.value && !(r.overall >= Number(f.min.value))) return false;
     if (f.name.value && r.name.toLowerCase().indexOf(f.name.value.trim().toLowerCase()) < 0) return false;
     if (f.listed.checked && !r.listed) return false;

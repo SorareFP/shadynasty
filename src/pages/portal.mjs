@@ -45,7 +45,7 @@ function boardSection(team) {
   return `<form class="filters" id="portal-filters" onsubmit="return false">
   <label>Position <select name="group"><option value="">All</option>${groups}</select></label>
   <label>Best spot <select name="slot"><option value="">Any</option>${slots}</select></label>
-  <label>Dev trait <select name="dev"><option value="">Any</option><option value="1">Impact or better</option><option value="2">Star or better</option><option value="3">Elite</option></select></label>
+  <label>Dev trait <select name="dev"><option value="">Any</option><option value="1">Impact or better</option><option value="2">Star or better</option><option value="2or90">Star or better, or 90+ OVR</option><option value="3">Elite</option></select></label>
   <label>Min OVR <input name="min" type="number" min="0" max="99" step="1" inputmode="numeric" style="width:5rem"></label>
   <label>Name <input name="name" type="search" placeholder="Search"></label>
   <label class="check"><input name="listed" type="checkbox"> Lists ${esc(team)}</label>
