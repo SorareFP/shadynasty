@@ -12,7 +12,7 @@ function playerCell(p) {
   const keys = p.keys.map((k) => `${esc(k.label)} ${esc(k.value)}`).join(' · ');
   const abilities = p.abilities.length ? `<br><span class="muted small">${esc(p.abilities.join(', '))}</span>` : '';
   return `<td class="names${p.leaving ? ' leaving' : ''}">
-  <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.position)} · ${esc(p.year)} · ${esc(p.overall)} OVR</span>
+  <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.position)} · ${esc(p.year)} · ${esc(p.overall)} OVR</span>${p.startsAt ? ` <span class="also">starts at ${esc(p.startsAt)}</span>` : ''}
   <span class="fit-score" title="How well his ratings suit this spot">${num(p.score, 1)}</span>
   <br><span class="muted small">${keys}</span>${abilities}</td>`;
 }
@@ -54,7 +54,7 @@ export function render(archive, teamId) {
   ${others.length ? `<p class="muted small">Other teams: ${others.map((t) => `<a href="${depthFile(t)}">${esc(t.name)}</a>`).join(', ')}</p>` : ''}
 </header>
 <p class="note">A recommended lineup for the Air Raid offense and the 3-3-5 Tite defense, worked out from each player's ratings. The site cannot see the depth chart you have set in the game, so this is who should play where, not who does.</p>
-<p class="muted small">The number in the box is how well a player's ratings suit that spot (99 is best), using the ratings each scheme's video says matter there. Nobody is listed twice: once a player takes a spot, the next best man fills the others. Shaded players are seniors${leaving ? `; ${leaving} of your starters here leave after this season` : ''}.</p>
+<p class="muted small">The number in the box is how well a player's ratings suit that spot (99 is best), using the ratings each scheme's video says matter there. Nobody starts at two spots, but a spot's backups are simply its next best players, so a starter elsewhere can be the backup too, as the game allows. If he slides over, his own backup steps in. Shaded players are seniors${leaving ? `; ${leaving} of your starters here leave after this season` : ''}.</p>
 <section>
   <h2>Offense <span class="muted small">Air Raid</span></h2>
   ${sideTable(side('offense'))}

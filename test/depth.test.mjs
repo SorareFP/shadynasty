@@ -37,7 +37,22 @@ test('receivers go to the spot that suits them and nobody starts twice', () => {
   const starters = chart.slots.map((s) => s.players[0]?.name).filter(Boolean);
   assert.equal(new Set(starters).size, starters.length);
   // The fifth receiver is somebody's backup, not a second starter.
-  assert.ok(chart.slots.some((s) => s.players[1]?.name === 'Depth Guy'));
+  assert.ok(chart.slots.some((s) => s.players.slice(1).some((p) => p.name === 'Depth Guy')));
+  // Backups may start elsewhere; then the next backup is a bench player.
+  const x = chart.slots.find((s) => s.key === 'X').players;
+  assert.ok(x[1].startsAt);
+  assert.equal(x[2].name, 'Depth Guy');
+  assert.equal(x[2].startsAt, null);
+});
+
+test('a paired spot is never backed up by its partner starter', () => {
+  const cb = (name, v) => player('CB', name, rated(v, { PLMC: v, CODR: v, PSPD: v }));
+  const chart = depthChart({ players: [cb('One', 95), cb('Two', 93), cb('Three', 91), cb('Bench', 80)], abilities: [] });
+  const starters = new Set(['CB1', 'CB2', 'NB'].map((k) => chart.slots.find((s) => s.key === k).players[0].name));
+  const cb1 = chart.slots.find((s) => s.key === 'CB1').players;
+  const partner = chart.slots.find((s) => s.key === 'CB2').players[0].name;
+  assert.ok(!cb1.some((p) => p.name === partner));
+  assert.equal(starters.size, 3);
 });
 
 test('the nose tackle is the heavy, strong lineman', () => {

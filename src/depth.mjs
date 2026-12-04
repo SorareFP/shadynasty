@@ -148,8 +148,10 @@ function describe(slot, player, abilities) {
   };
 }
 
-// Fills every spot one string at a time. Within a string, the best remaining
-// player-and-spot pairing is taken first, so nobody is listed twice.
+// Starters are unique: the best remaining player-and-spot pairing is taken
+// first, so nobody starts twice. Backups need not be unique, because the game
+// lets a player sit on several depth charts: each spot's backups are simply
+// its next best players, starters elsewhere included (marked startsAt).
 export function depthChart(roster) {
   const players = roster?.players ?? [];
   const abilities = new Map();
@@ -159,32 +161,49 @@ export function depthChart(roster) {
   }
 
   const filled = new Map(SLOTS.map((s) => [s.key, []]));
-  const used = new Set();
-  const maxDepth = Math.max(...SLOTS.map((s) => s.depth));
+  const startsAt = new Map();
+  const byScore = (a, b) => b.score - a.score || (b.p.overall ?? 0) - (a.p.overall ?? 0);
 
-  for (let string = 0; string < maxDepth; string++) {
-    const open = SLOTS.filter((s) => s.depth > string);
-    const pairs = [];
-    for (const slot of open) {
-      for (const p of players) {
-        if (used.has(p.playerId) || !slot.pool(p)) continue;
-        const score = slotScore(slot, p);
-        if (score > 0) pairs.push({ slot, p, score });
-      }
+  // Starters: one pass over every player-and-spot pairing, nobody twice.
+  const pairs = [];
+  for (const slot of SLOTS) {
+    for (const p of players) {
+      if (!slot.pool(p)) continue;
+      const score = slotScore(slot, p);
+      if (score > 0) pairs.push({ slot, p, score });
     }
-    pairs.sort((a, b) => (b.slot.first ? 1 : 0) - (a.slot.first ? 1 : 0)
-      || b.score - a.score || (b.p.overall ?? 0) - (a.p.overall ?? 0));
-    const taken = new Set();
-    for (const { slot, p } of pairs) {
-      if (taken.has(slot.key) || used.has(p.playerId)) continue;
-      taken.add(slot.key);
-      used.add(p.playerId);
-      filled.get(slot.key).push(describe(slot, p, abilities));
+  }
+  pairs.sort((a, b) => (b.slot.first ? 1 : 0) - (a.slot.first ? 1 : 0) || byScore(a, b));
+  for (const { slot, p } of pairs) {
+    if (filled.get(slot.key).length || startsAt.has(p.playerId)) continue;
+    startsAt.set(p.playerId, slot);
+    filled.get(slot.key).push(describe(slot, p, abilities));
+  }
+
+  // Backups: the spot's best player after the starter, whoever he is; then,
+  // when that man starts elsewhere, the best bench player, so real depth shows.
+  const backups = (slot) => (slot.depth > 1 ? slot.depth : 0);
+  for (const slot of SLOTS) {
+    const list = filled.get(slot.key);
+    // A starter at the paired spot (the other Mike, corner or 4i) is already on the field.
+    const pair = (s) => s.key.replace(/[12]$/, '');
+    const next = pairs.filter((x) => x.slot === slot && !list.some((d) => d.playerId === x.p.playerId)
+      && !(startsAt.has(x.p.playerId) && pair(startsAt.get(x.p.playerId)) === pair(slot))).sort(byScore);
+    const add = (p) => {
+      const other = startsAt.get(p.playerId);
+      list.push({ ...describe(slot, p, abilities), startsAt: other && other !== slot ? other.label : null });
+    };
+    const want = backups(slot);
+    for (let i = 0; i < want && next.length; i++) {
+      const benchOnly = list.length > 1 && list.at(-1).startsAt;
+      const pick = benchOnly ? next.findIndex((x) => !startsAt.has(x.p.playerId)) : 0;
+      if (pick < 0) break;
+      add(next.splice(pick, 1)[0].p);
     }
   }
 
   return {
     slots: SLOTS.map((s) => ({ key: s.key, side: s.side, label: s.label, want: s.want, players: filled.get(s.key) })),
-    unused: players.filter((p) => !used.has(p.playerId)).length,
+    unused: players.filter((p) => !startsAt.has(p.playerId)).length,
   };
 }

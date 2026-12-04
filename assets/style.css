@@ -213,3 +213,4 @@ tr.committed td:first-child { box-shadow: inset 4px 0 0 var(--good); }
 table.depth td { vertical-align: top; }
 table.depth td.leaving { background: var(--user-bg); }
 .fit-score { display: inline-block; margin-left: 0.35rem; padding: 0 0.35rem; border: 1px solid var(--line); border-radius: 2px; font-weight: 600; font-size: 0.85rem; }
+.also { font-size: 0.8rem; font-style: italic; color: var(--muted, #666); white-space: nowrap; }
