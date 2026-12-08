@@ -23,18 +23,25 @@ function sideTable(slots) {
   return scroll(`<table class="compact depth">
 <thead><tr><th>Spot</th>${heads.map((h) => `<th>${h}</th>`).join('')}<th>What the spot needs</th></tr></thead>
 <tbody>${slots.map((s) => `<tr>
-  <td class="names"><strong>${esc(s.label)}</strong></td>
+  <td class="names spot"><strong>${esc(s.label)}</strong>${SETUP_NOTES[s.key] ? `<span class="setup">${esc(SETUP_NOTES[s.key])}</span>` : ''}</td>
   ${heads.map((_, i) => playerCell(s.players[i])).join('')}
   <td class="names muted">${esc(s.want)}</td></tr>`).join('')}</tbody></table>`);
 }
 
-const LINEUP_NOTES = [
-  'Receivers: in the game\'s depth chart, put the X at receiver 1 and the Z at receiver 2, then the Y first and the H second at slot receiver.',
-  'Defensive line: set tackle and end substitutions to keep fresh and rotate all of them; the nose and both interior tackles take double teams every play.',
-  'Edges: in every 3-3-5 and 3-4 formation, switch the package to SAM/WILL Edge so your two thumping linebackers line up on the ball and the Mikes play behind them.',
-  'Sub linebackers: whoever comes in for nickel should be your best coverage linebackers.',
-  'Slot corner: only matters if you blitz from the slot; otherwise your third corner plays there.',
-];
+// How to set each spot up in the game's depth chart, shown under the spot's name.
+const DL_NOTE = 'Set tackle and end substitutions to rotate all of them: the nose and both 4i tackles take double teams every play.';
+const EDGE_NOTE = 'In every 3-3-5 and 3-4 formation, switch the package to SAM/WILL Edge so he lines up on the ball and the Mikes play behind.';
+const MIKE_NOTE = 'Whoever comes in at sub linebacker for nickel should be your best coverage linebackers.';
+export const SETUP_NOTES = {
+  X: 'In the game: receiver 1 (WR1).',
+  Z: 'In the game: receiver 2 (WR2).',
+  Y: 'In the game: slot receiver 1.',
+  H: 'In the game: slot receiver 2.',
+  NT: DL_NOTE, DT1: DL_NOTE, DT2: DL_NOTE,
+  JACK: EDGE_NOTE, WILL: EDGE_NOTE,
+  MIKE1: MIKE_NOTE, MIKE2: MIKE_NOTE,
+  NB: 'Only matters if you blitz from the slot; otherwise your third corner plays there.',
+};
 
 export function render(archive, teamId) {
   const season = activeSeason(archive);
@@ -70,9 +77,8 @@ export function render(archive, teamId) {
 ${changesSection(changes)}
 ${incomingSection(incomingSignees(season, team.name), classCommits(season, team.name), team.name)}
 <section class="quiet">
-  <h2>Setting it up in the game</h2>
-  <ul class="rules">${LINEUP_NOTES.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
-  <p class="muted small">From <a href="https://www.youtube.com/watch?v=PckbWSx28mM">Coach TWILL's Air Raid recruiting guide</a> and <a href="https://www.youtube.com/watch?v=W1p9CemZ09I">Mills' 3-3-5 Tite masterclass</a>. The rating weights behind each spot are this site's own reading of their advice.</p>
+  <h2>Sources</h2>
+  <p class="muted small">The in-game setup notes under each spot come from <a href="https://www.youtube.com/watch?v=PckbWSx28mM">Coach TWILL's Air Raid recruiting guide</a> and <a href="https://www.youtube.com/watch?v=W1p9CemZ09I">Mills' 3-3-5 Tite masterclass</a>. The rating weights behind each spot are this site's own reading of their advice.</p>
 </section>`
     : `<h1>Depth chart: ${esc(team.name)}</h1><p class="muted">No roster captured for ${esc(team.name)} yet. ${DASH}</p>`;
   return layout({ archive, active: 'depth', title: `Depth chart: ${team.name}`, body });
