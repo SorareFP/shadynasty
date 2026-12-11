@@ -73,6 +73,26 @@ test('a new name in the portal triggers a lookup even with the same rosters', as
   assert.ok(doc.players.m2);
 });
 
+test('players who have left their roster keep their archived record', async () => {
+  const archived = await fetchPortalPlayers({ client: fakeClient(), league: 'L', year: 2037, portal: portalCapture, archived: null, delayMs: 0 });
+  // Signing day: new rosters, and the portal players are on none of them.
+  const empty = { ...fakeClient('run2'), async get(path) {
+    if (path.endsWith('/rosters')) return { data: { runs: [{ id: 'run2', state: 'complete', startedAt: 2, schools: [{ teamId: 'mine', name: 'Texas' }] }] } };
+    return { data: { players: [], abilities: [] } };
+  } };
+  const doc = await fetchPortalPlayers({ client: empty, league: 'L', year: 2037, portal: portalCapture, archived, delayMs: 0 });
+  assert.deepEqual(Object.keys(doc.players).sort(), ['b1', 'm2']);
+  assert.equal(doc.players.b1.team, 'Alabama');
+  assert.equal(doc.teams['3'].name, 'Alabama');
+});
+
+test('a name that is on no roster is not searched for again with the same rosters and capture', async () => {
+  const archived = { runId: 'run1', portalCapturedAt: portalCapture.capturedAt ?? null, teams: {}, players: { b1: {} } };
+  const client = fakeClient();
+  assert.equal(await fetchPortalPlayers({ client, league: 'L', year: 2037, portal: portalCapture, archived, delayMs: 0 }), null);
+  assert.equal(client.calls.length, 1);
+});
+
 test('the board scores upgrades against next season and reads the school lists', async () => {
   const lookup = await fetchPortalPlayers({ client: fakeClient(), league: 'L', year: 2037, portal: portalCapture, archived: null, delayMs: 0 });
   const season = { recruiting: { captures: [portalCapture] }, portalPlayers: lookup, rosters: { mine: rosters.mine } };

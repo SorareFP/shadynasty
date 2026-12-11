@@ -48,9 +48,18 @@ export async function fetchPortalPlayers({ client, league, year, portal, archive
   const wanted = new Set(portal.portal.map((e) => String(e.playerId)));
   const known = new Set(Object.keys(archived?.players ?? {}));
   const missing = [...wanted].some((id) => !known.has(id));
-  if (archived && archived.runId === run.id && !missing) return null;
+  // Look again when the rosters are new, or when a new portal capture names
+  // players not seen yet. Once players leave for the portal (from National
+  // Signing Day on) they are on no roster, so a name can stay missing for good:
+  // the same rosters and the same portal capture are never searched twice.
+  const sameRun = archived?.runId === run.id;
+  const samePortal = (archived?.portalCapturedAt ?? null) === (portal.capturedAt ?? null);
+  if (archived && sameRun && (!missing || samePortal)) return null;
 
+  // Start from the players already archived: they keep their last known
+  // ratings and old team after they drop off their school's roster.
   const players = {};
+  for (const [id, p] of Object.entries(archived?.players ?? {})) if (wanted.has(id)) players[id] = p;
   for (const [i, school] of run.schools.entries()) {
     if (i && delayMs) await sleep(delayMs);
     const data = (await client.get(`${base}/rosters/${school.teamId}`))?.data;
@@ -79,7 +88,8 @@ export async function fetchPortalPlayers({ client, league, year, portal, archive
     const [index, teamId] = key.split('|');
     if (!best.has(index) || best.get(index).n < n) best.set(index, { teamId, n });
   }
-  const names = new Map(run.schools.map((s) => [s.teamId, s.name]));
+  const names = new Map(Object.values(players).filter((p) => p.team).map((p) => [p.teamId, p.team]));
+  for (const s of run.schools) names.set(s.teamId, s.name);
   const teams = Object.fromEntries([...best].map(([index, { teamId }]) => [index, { teamId, name: names.get(teamId) ?? teamId }]));
   // Keep earlier mappings for indexes no player turned up for this time.
   for (const [index, t] of Object.entries(archived?.teams ?? {})) if (!(index in teams)) teams[index] = t;
