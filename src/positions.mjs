@@ -56,7 +56,14 @@ export function positionChanges(roster, portalIds = new Set()) {
   if (!players.length) return null;
   const chart = nextSeasonChart(roster, portalIds);
   const spotOf = new Map();
-  for (const s of chart.slots) s.players.forEach((p, i) => spotOf.set(String(p.playerId), { key: s.key, label: s.label, string: i + 1 }));
+  // A player can be listed at several spots (a starter can back up another),
+  // so keep his highest listing: where he starts, if he starts anywhere.
+  for (const s of chart.slots) {
+    s.players.forEach((p, i) => {
+      const id = String(p.playerId);
+      if (!spotOf.has(id) || spotOf.get(id).string > i + 1) spotOf.set(id, { key: s.key, label: s.label, string: i + 1 });
+    });
+  }
   const nextIds = new Set(chart.slots.flatMap((s) => s.players.map((p) => String(p.playerId))));
   const leaving = (p) => String(p.year ?? '').startsWith('SR') || portalIds.has(String(p.playerId));
 

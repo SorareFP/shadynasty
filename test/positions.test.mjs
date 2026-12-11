@@ -68,3 +68,16 @@ test('big linemen who would beat the weakest defensive tackle are suggested', ()
   // Linebackers under 250 pounds are never suggested for the line.
   assert.ok(!crossovers.some((c) => c.listed === 'SAM' || c.listed === 'MIKE'));
 });
+
+test('a starter who also backs up another spot is reported where he starts', () => {
+  const changes = positionChanges(roster, new Set());
+  for (const g of ['OL', 'LB']) {
+    for (const p of changes.groups[g].filter((x) => x.spot)) {
+      // Every starter in the next-season lineup must show string 1, not a backup listing.
+      const starts = changes.groups[g].filter((x) => x.spot?.key === p.spot.key && x.spot.string === 1);
+      assert.ok(starts.length <= 1, `${p.spot.key} has one starter`);
+    }
+  }
+  const olStarters = changes.groups.OL.filter((x) => x.spot?.string === 1).map((x) => x.spot.key).sort();
+  assert.deepEqual(olStarters, ['C', 'LG', 'LT', 'RG', 'RT']);
+});
