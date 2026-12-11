@@ -65,7 +65,7 @@ export function positionChanges(roster, portalIds = new Set()) {
     });
   }
   const nextIds = new Set(chart.slots.flatMap((s) => s.players.map((p) => String(p.playerId))));
-  const leaving = (p) => String(p.year ?? '').startsWith('SR') || portalIds.has(String(p.playerId));
+  const leaving = (p) => String(p.year ?? '').startsWith('SR') || (portalIds.has(String(p.playerId)) && !p.transferFrom);
 
   const groups = { OL: [], LB: [] };
   for (const p of players) {

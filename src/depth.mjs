@@ -139,6 +139,7 @@ function describe(slot, player, abilities) {
     position: player.position,
     year: player.year ?? null,
     leaving: isSenior(player),
+    transferFrom: player.transferFrom ?? null,
     overall: player.overall ?? null,
     height: player.heightInches ?? null,
     weight: player.weightPounds ?? null,

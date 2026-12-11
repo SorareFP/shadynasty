@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchPortalPlayers } from '../scripts/portal.mjs';
 import { createClient } from '../scripts/api.mjs';
-import { portalBoard, bestTargets, nextYear } from '../src/portal.mjs';
+import { portalBoard, bestTargets, nextYear, incomingTransfers, withTransfers } from '../src/portal.mjs';
+import { depthChart } from '../src/depth.mjs';
 import { build } from '../scripts/build.mjs';
 
 const dl = (id, name, weight, strength, year = 'JR') => ({
@@ -163,4 +164,18 @@ test('the site shows a portal page only once the portal is captured', async () =
   assert.ok((await readFile(join(out2, 'index.html'), 'utf8')).includes('href="portal-texas.html"'));
   const rows = JSON.parse(await readFile(join(out2, 'portal-texas.json'), 'utf8'));
   assert.equal(rows.length, 1);
+});
+
+test('players committed to a team join its lineup as transfers', async () => {
+  const lookup = await fetchPortalPlayers({ client: fakeClient(), league: 'L', year: 2037, portal: portalCapture, archived: null, delayMs: 0 });
+  const season = { recruiting: { captures: [portalCapture] }, portalPlayers: lookup, rosters: { bama: { players: [], abilities: [] } } };
+  // Our Transfer (from Texas, index 7) committed to index 3, Alabama.
+  const incoming = incomingTransfers(season, 'bama');
+  assert.deepEqual(incoming.map((p) => p.name), ['Our Transfer']);
+  assert.equal(incoming[0].transferFrom, 'Texas');
+  assert.deepEqual(incomingTransfers(season, 'mine'), []);
+  const roster = withTransfers({ players: [], abilities: [] }, incoming);
+  assert.equal(withTransfers(roster, incoming).players.length, 1);
+  const listed = depthChart(roster).slots.flatMap((s) => s.players);
+  assert.ok(listed.some((p) => p.name === 'Our Transfer' && p.transferFrom === 'Texas'));
 });

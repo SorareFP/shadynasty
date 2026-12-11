@@ -26,10 +26,45 @@ export function portalCapture(season) {
   return caps.sort((a, b) => (a.capturedAt ?? 0) - (b.capturedAt ?? 0)).at(-1) ?? null;
 }
 
-// The team's lineup for next season: no seniors, and none of its own players in the portal.
+// The team's lineup for next season: no seniors, and none of its own players
+// in the portal. Transfers coming in (transferFrom) stay, though they are in it too.
 export function nextSeasonChart(roster, portalIds = new Set()) {
-  const players = (roster?.players ?? []).filter((p) => !isSenior(p) && !portalIds.has(String(p.playerId)));
+  const players = (roster?.players ?? []).filter((p) => !isSenior(p) && (p.transferFrom || !portalIds.has(String(p.playerId))));
   return depthChart({ ...roster, players });
+}
+
+// The portal names schools by an index; this is the team's, or null.
+function teamIndex(lookup, teamId) {
+  return Object.entries(lookup?.teams ?? {}).find(([, t]) => t.teamId === teamId)?.[0] ?? null;
+}
+
+// Portal players who have committed to the team, as roster-style players
+// (with transferFrom set). The game adds them to the roster only when the new
+// season starts, but the portal lookup already has their ratings.
+export function incomingTransfers(season, teamId) {
+  const capture = portalCapture(season);
+  const lookup = season?.portalPlayers;
+  const index = teamIndex(lookup, teamId);
+  if (!capture || !lookup?.players || index == null) return [];
+  return capture.portal
+    .filter((e) => e.committedTeamIndex != null && String(e.committedTeamIndex) === String(index))
+    .map((e) => lookup.players[e.playerId])
+    .filter(Boolean)
+    .map((p) => ({ ...p, transferFrom: p.team }));
+}
+
+// The roster with incoming transfers added (once each: after the new season
+// starts they are on the roster itself).
+export function withTransfers(roster, transfers) {
+  const have = new Set((roster?.players ?? []).map((p) => String(p.playerId)));
+  const add = transfers.filter((p) => !have.has(String(p.playerId)));
+  if (!add.length) return roster;
+  const abilities = add.flatMap((p) => (p.abilities ?? []).map((text) => {
+    const m = /^(.*) \(([^)]+)\)$/.exec(text);
+    return { playerId: p.playerId, name: m ? m[1] : text, tier: m ? m[2] : '' };
+  }));
+  const players = add.map(({ abilities: _a, team: _t, teamId: _id, ...p }) => p);
+  return { ...roster, players: [...(roster?.players ?? []), ...players], abilities: [...(roster?.abilities ?? []), ...abilities] };
 }
 
 function bestFit(player, starters) {
@@ -54,11 +89,11 @@ export function portalBoard(season, teamId) {
 
   const teams = lookup.teams ?? {};
   const teamName = (index) => (index == null ? null : teams[index]?.name ?? null);
-  const myIndex = Object.entries(teams).find(([, t]) => t.teamId === teamId)?.[0] ?? null;
+  const myIndex = teamIndex(lookup, teamId);
 
   const portalIds = new Set(capture.portal.map((e) => String(e.playerId)));
   const roster = season?.rosters?.[teamId];
-  const chart = nextSeasonChart(roster, portalIds);
+  const chart = nextSeasonChart(withTransfers(roster, incomingTransfers(season, teamId)), portalIds);
   const starters = new Map(chart.slots.map((s) => [s.key, s.players[0]]));
 
   const rows = [];

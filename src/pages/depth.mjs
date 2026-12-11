@@ -2,7 +2,7 @@ import { esc, layout, scroll, num, depthFile, DASH } from '../html.mjs';
 import { userTeams, activeSeason } from '../model.mjs';
 import { depthChart } from '../depth.mjs';
 import { positionChanges } from '../positions.mjs';
-import { portalCapture } from '../portal.mjs';
+import { portalCapture, incomingTransfers, withTransfers } from '../portal.mjs';
 import { changesSection } from './position-changes.mjs';
 import { incomingSignees, classCommits } from '../incoming.mjs';
 import { incomingSection } from './incoming.mjs';
@@ -12,7 +12,7 @@ function playerCell(p) {
   const keys = p.keys.map((k) => `${esc(k.label)} ${esc(k.value)}`).join(' · ');
   const abilities = p.abilities.length ? `<br><span class="muted small">${esc(p.abilities.join(', '))}</span>` : '';
   return `<td class="names${p.leaving ? ' leaving' : ''}">
-  <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.position)} · ${esc(p.year)} · ${esc(p.overall)} OVR</span>${p.startsAt ? ` <span class="also">starts at ${esc(p.startsAt)}</span>` : ''}
+  <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.position)} · ${esc(p.year)} · ${esc(p.overall)} OVR</span>${p.transferFrom ? ` <span class="new">new: transfer from ${esc(p.transferFrom)}</span>` : ''}${p.startsAt ? ` <span class="also">starts at ${esc(p.startsAt)}</span>` : ''}
   <span class="fit-score" title="How well his ratings suit this spot">${num(p.score, 1)}</span>
   <br><span class="muted small">${keys}</span>${abilities}</td>`;
 }
@@ -47,7 +47,8 @@ export function render(archive, teamId) {
   const season = activeSeason(archive);
   const teams = userTeams(season);
   const team = teams.find((t) => t.teamId === teamId) ?? { name: 'Team' };
-  const roster = season?.rosters?.[teamId];
+  const transfers = incomingTransfers(season, teamId);
+  const roster = withTransfers(season?.rosters?.[teamId], transfers);
   const chart = depthChart(roster);
   const side = (name) => chart.slots.filter((s) => s.side === name);
   const others = teams.filter((t) => t.teamId !== teamId);
@@ -62,6 +63,7 @@ export function render(archive, teamId) {
 </header>
 <p class="note">A recommended lineup for the Air Raid offense and the 3-3-5 Tite defense, worked out from each player's ratings. The site cannot see the depth chart you have set in the game, so this is who should play where, not who does.</p>
 <p class="muted small">The number in the box is how well a player's ratings suit that spot (99 is best), using the ratings each scheme's video says matter there. Nobody starts at two spots, but a spot's backups are simply its next best players, so a starter elsewhere can be the backup too, as the game allows. If he slides over, his own backup steps in. Shaded players are seniors${leaving ? `; ${leaving} of your starters here leave after this season` : ''}.</p>
+${transfers.length ? `<p class="note">Includes the ${transfers.length} transfer${transfers.length === 1 ? '' : 's'} who committed to ${esc(team.name)} (${transfers.map((p) => esc(p.name)).join(', ')}), marked <span class="new">new</span>, with their ratings from the portal. The game adds them to the roster when the new season starts; high school signees join then too, and appear here once Dynasty Rewired captures them.</p>` : ''}
 <section>
   <h2>Offense <span class="muted small">Air Raid</span></h2>
   ${sideTable(side('offense'))}
