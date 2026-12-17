@@ -100,7 +100,7 @@ test('the board scores upgrades against next season and reads the school lists',
   const board = portalBoard(season, 'mine');
   const big = board.rows.find((r) => r.name === 'Big Nose');
   assert.equal(big.slot, 'NT');
-  assert.ok(big.upgrade > 20, `upgrade ${big.upgrade}`);
+  assert.ok(big.upgrade > 15, `upgrade ${big.upgrade}`); // the starter grows over the offseason too
   assert.match(big.replaces, /Old Nose/);
   assert.equal(big.myRank, 2);
   assert.equal(big.myInfluence, 55);

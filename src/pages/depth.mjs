@@ -2,7 +2,9 @@ import { esc, layout, scroll, num, depthFile, DASH } from '../html.mjs';
 import { userTeams, activeSeason } from '../model.mjs';
 import { depthChart } from '../depth.mjs';
 import { positionChanges } from '../positions.mjs';
-import { portalCapture, incomingTransfers, withTransfers } from '../portal.mjs';
+import { portalCapture, incomingTransfers, withTransfers, ownPortalIds, nextYear } from '../portal.mjs';
+import { projectRoster, beforeTraining, isSenior } from '../progression.mjs';
+import { DEV_TRAITS } from '../statcodes.mjs';
 import { changesSection } from './position-changes.mjs';
 import { incomingSignees, classCommits } from '../incoming.mjs';
 import { incomingSection } from './incoming.mjs';
@@ -12,8 +14,8 @@ function playerCell(p) {
   const keys = p.keys.map((k) => `${esc(k.label)} ${esc(k.value)}`).join(' · ');
   const abilities = p.abilities.length ? `<br><span class="muted small">${esc(p.abilities.join(', '))}</span>` : '';
   return `<td class="names${p.leaving ? ' leaving' : ''}">
-  <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.position)} · ${esc(p.year)} · ${esc(p.overall)} OVR</span>${p.transferFrom ? ` <span class="new">new: transfer from ${esc(p.transferFrom)}</span>` : ''}${p.startsAt ? ` <span class="also">starts at ${esc(p.startsAt)}</span>` : ''}
-  <span class="fit-score" title="How well his ratings suit this spot">${num(p.score, 1)}</span>
+  <strong>${esc(p.name)}</strong> <span class="muted">${esc(p.position)} · ${esc(p.year)} · ${esc(p.overall)} OVR${p.gain != null ? ` now · ${esc(DEV_TRAITS[p.dev] ?? 'Unknown dev')}` : ''}</span>${p.transferFrom ? ` <span class="new">new: transfer from ${esc(p.transferFrom)}</span>` : ''}${p.startsAt ? ` <span class="also">starts at ${esc(p.startsAt)}</span>` : ''}
+  <span class="fit-score" title="How well his ratings suit this spot">${num(p.score, 1)}</span>${p.gain ? ` <span class="gain" title="Projected growth this offseason, from his dev trait and class">+${num(p.gain, 1)}</span>` : ''}
   <br><span class="muted small">${keys}</span>${abilities}</td>`;
 }
 
@@ -48,8 +50,28 @@ export function render(archive, teamId) {
   const teams = userTeams(season);
   const team = teams.find((t) => t.teamId === teamId) ?? { name: 'Team' };
   const transfers = incomingTransfers(season, teamId);
-  const roster = withTransfers(season?.rosters?.[teamId], transfers);
-  const chart = depthChart(roster);
+  const captured = season?.rosters?.[teamId];
+  // In the offseason the page shows next season: no seniors, none of the
+  // team's own portal players, and (until training has run) everyone's
+  // ratings projected one offseason forward from dev trait and class.
+  const stage = archive?.league?.stage;
+  const nextSeason = stage?.phase === 'offseason' && Number(stage?.year) === Number(season?.year);
+  const projected = nextSeason && beforeTraining(season, captured);
+  const leavingIds = ownPortalIds(season, teamId);
+  const withNew = withTransfers(captured, transfers);
+  const staying = nextSeason
+    ? { ...withNew, players: (withNew?.players ?? []).filter((p) => !isSenior(p) && !leavingIds.has(String(p.playerId))) }
+    : withNew;
+  // Project first (growth depends on this year's class), then show next year's class.
+  const grown = projected ? projectRoster(staying) : staying;
+  const lineup = nextSeason
+    ? { ...grown, players: grown.players.map((p) => ({ ...p, year: nextYear(p.year) ?? p.year })) }
+    : grown;
+  const roster = projected ? projectRoster(withNew) : withNew;
+  const chart = depthChart(lineup);
+  // Next season's seniors aren't leaving yet: nobody listed is.
+  if (nextSeason) for (const s of chart.slots) for (const p of s.players) p.leaving = false;
+  const gone = nextSeason ? (withNew?.players ?? []).length - staying.players.length : 0;
   const side = (name) => chart.slots.filter((s) => s.side === name);
   const others = teams.filter((t) => t.teamId !== teamId);
   const portal = portalCapture(season);
@@ -58,11 +80,12 @@ export function render(archive, teamId) {
 
   const body = roster?.players?.length
     ? `<header class="page-head">
-  <h1>Depth chart: ${esc(team.name)}</h1>
+  <h1>Depth chart: ${esc(team.name)}${nextSeason ? ` <span class="muted small">next season (${esc(Number(season.year) + 1)})</span>` : ''}</h1>
   ${others.length ? `<p class="muted small">Other teams: ${others.map((t) => `<a href="${depthFile(t)}">${esc(t.name)}</a>`).join(', ')}</p>` : ''}
 </header>
 <p class="note">A recommended lineup for the Air Raid offense and the 3-3-5 Tite defense, worked out from each player's ratings. The site cannot see the depth chart you have set in the game, so this is who should play where, not who does.</p>
-<p class="muted small">The number in the box is how well a player's ratings suit that spot (99 is best), using the ratings each scheme's video says matter there. Nobody starts at two spots, but a spot's backups are simply its next best players, so a starter elsewhere can be the backup too, as the game allows. If he slides over, his own backup steps in. Shaded players are seniors${leaving ? `; ${leaving} of your starters here leave after this season` : ''}.</p>
+<p class="muted small">The number in the box is how well a player's ratings suit that spot (99 is best), using the ratings each scheme's video says matter there. Nobody starts at two spots, but a spot's backups are simply its next best players, so a starter elsewhere can be the backup too, as the game allows. If he slides over, his own backup steps in. ${nextSeason ? '' : `Shaded players are seniors${leaving ? `; ${leaving} of your starters here leave after this season` : ''}.`}</p>
+${nextSeason ? `<p class="note">It's the offseason, so this is next season's lineup: the ${gone} senior${gone === 1 ? '' : 's'} and portal leavers are gone, and classes are next season's.${projected ? ` Ratings are projected one offseason forward from each player's dev trait and class, from how this league's players actually grew: over an offseason their best ratings closed about 20% of the gap to 99 for Elite, 19% for Star, 12% for Impact and 11% for Normal, more for freshmen and less for juniors. The <span class="gain">+</span> beside a fit score is the projected growth; OVR is today's.` : ' Training has already run, so the ratings are the real ones.'}</p>` : ''}
 ${transfers.length ? `<p class="note">Includes the ${transfers.length} transfer${transfers.length === 1 ? '' : 's'} who committed to ${esc(team.name)} (${transfers.map((p) => esc(p.name)).join(', ')}), marked <span class="new">new</span>, with their ratings from the portal. The game adds them to the roster when the new season starts; high school signees join then too, and appear here once Dynasty Rewired captures them.</p>` : ''}
 <section>
   <h2>Offense <span class="muted small">Air Raid</span></h2>

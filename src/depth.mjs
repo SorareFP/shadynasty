@@ -143,7 +143,12 @@ function describe(slot, player, abilities) {
     overall: player.overall ?? null,
     height: player.heightInches ?? null,
     weight: player.weightPounds ?? null,
+    dev: player.devTraitId ?? null,
     score: slotScore(slot, player),
+    // With projected ratings (see progression.mjs): how much of the score is growth.
+    gain: player.ratingsNow
+      ? Math.round((slotScore(slot, player) - slotScore(slot, { ...player, ratings: player.ratingsNow })) * 10) / 10
+      : null,
     keys,
     abilities: abilities.get(player.playerId) ?? [],
   };

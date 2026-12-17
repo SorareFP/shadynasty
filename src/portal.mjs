@@ -5,6 +5,7 @@
 import { SLOTS, slotScore, depthChart, RATING_LABELS } from './depth.mjs';
 import { positionGroup } from './model.mjs';
 import { DEV_TRAITS } from './statcodes.mjs';
+import { projectRoster, projectPlayer, beforeTraining } from './progression.mjs';
 
 // The tight end spot isn't used in four-receiver sets, so it never counts as a fit.
 const FIT_SLOTS = SLOTS.filter((s) => s.key !== 'TE');
@@ -36,6 +37,14 @@ export function nextSeasonChart(roster, portalIds = new Set()) {
 // The portal names schools by an index; this is the team's, or null.
 function teamIndex(lookup, teamId) {
   return Object.entries(lookup?.teams ?? {}).find(([, t]) => t.teamId === teamId)?.[0] ?? null;
+}
+
+// The team's own players in the portal, by player id.
+export function ownPortalIds(season, teamId) {
+  const capture = portalCapture(season);
+  const index = teamIndex(season?.portalPlayers, teamId);
+  if (!capture || index == null) return new Set();
+  return new Set(capture.portal.filter((e) => String(e.previousTeamIndex) === String(index)).map((e) => String(e.playerId)));
 }
 
 // Portal players who have committed to the team, as roster-style players
@@ -93,7 +102,11 @@ export function portalBoard(season, teamId) {
 
   const portalIds = new Set(capture.portal.map((e) => String(e.playerId)));
   const roster = season?.rosters?.[teamId];
-  const chart = nextSeasonChart(withTransfers(roster, incomingTransfers(season, teamId)), portalIds);
+  // Before training, compare everyone as they should be next season: the
+  // team's players and the portal players alike, projected one offseason on.
+  const grow = beforeTraining(season, roster);
+  const incoming = withTransfers(roster, incomingTransfers(season, teamId));
+  const chart = nextSeasonChart(grow ? projectRoster(incoming) : incoming, portalIds);
   const starters = new Map(chart.slots.map((s) => [s.key, s.players[0]]));
 
   const rows = [];
@@ -106,9 +119,10 @@ export function portalBoard(season, teamId) {
     }
     const targets = [...(e.targets ?? [])].sort((a, b) => (b.influence ?? 0) - (a.influence ?? 0));
     const myRank = targets.findIndex((t) => String(t.teamIndex) === String(myIndex));
-    const fit = bestFit(p, starters);
+    const next = grow ? projectPlayer(p) : p;
+    const fit = bestFit(next, starters);
     const keys = fit
-      ? Object.entries(fit.slot.weights).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([code]) => `${RATING_LABELS[code] ?? code} ${p.ratings?.[code] ?? '?'}`)
+      ? Object.entries(fit.slot.weights).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([code]) => `${RATING_LABELS[code] ?? code} ${next.ratings?.[code] ?? '?'}`)
       : [];
     rows.push({
       id: String(e.playerId),
