@@ -121,3 +121,31 @@ test('a depth chart page is built for each user team and linked from the nav', a
   const home = await readFile(join(outDir, 'index.html'), 'utf8');
   assert.ok(home.includes('href="depth-texas.html"'));
 });
+
+test('no two starters would score higher swapping spots', () => {
+  const ol = (name, r) => player('OL', name, rated(60, r), { weightPounds: 310 });
+  const roster = {
+    players: [
+      // Center is best at center; Guard is nearly as good there and much
+      // better than Center at guard, so they should split C and guard.
+      ol('Center', { PSTR: 92, PRBK: 92, PPBK: 92, PLIB: 92, PAWR: 92, PRBP: 92, PPBP: 92, PPBF: 70 }),
+      ol('Guard', { PSTR: 90, PRBK: 96, PPBK: 96, PLIB: 88, PAWR: 88, PRBP: 96, PPBP: 96, PPBF: 70 }),
+      ol('Tackle A', { PPBK: 95, PPBF: 95, PPBP: 95, PRBK: 80, PSTR: 80 }),
+      ol('Tackle B', { PPBK: 93, PPBF: 93, PPBP: 93, PRBK: 80, PSTR: 80 }),
+      ol('Other Guard', { PPBK: 85, PRBK: 85, PPBP: 85, PRBP: 85, PSTR: 85 }),
+    ],
+    abilities: [],
+  };
+  const chart = depthChart(roster);
+  const keys = ['LT', 'RT', 'LG', 'RG', 'C'];
+  const slot = (k) => SLOTS.find((s) => s.key === k);
+  const raw = (k) => roster.players.find((p) => p.name === chart.slots.find((s) => s.key === k).players[0].name);
+  for (const a of keys) {
+    for (const b of keys) {
+      if (a === b) continue;
+      const now = slotScore(slot(a), raw(a)) + slotScore(slot(b), raw(b));
+      const swapped = slotScore(slot(a), raw(b)) + slotScore(slot(b), raw(a));
+      assert.ok(now >= swapped - 0.05, `${a}/${b}: ${now} vs ${swapped}`);
+    }
+  }
+});

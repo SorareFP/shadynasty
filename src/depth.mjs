@@ -180,10 +180,40 @@ export function depthChart(roster) {
     }
   }
   pairs.sort((a, b) => (b.slot.first ? 1 : 0) - (a.slot.first ? 1 : 0) || byScore(a, b));
+  const starter = new Map();
   for (const { slot, p } of pairs) {
-    if (filled.get(slot.key).length || startsAt.has(p.playerId)) continue;
+    if (starter.has(slot.key) || startsAt.has(p.playerId)) continue;
     startsAt.set(p.playerId, slot);
-    filled.get(slot.key).push(describe(slot, p, abilities));
+    starter.set(slot.key, p);
+  }
+  // Taking the best pairing first can miss a better split: a center who is
+  // 91.4 there and 90.2 at guard, beside a guard who is 88.7 there and 91.1
+  // at center, should swap. Swap any two starters whose spots score higher
+  // together the other way round (the nose, filled first, stays put).
+  const open = SLOTS.filter((s) => !s.first && starter.has(s.key));
+  for (let improved = true, rounds = 0; improved && rounds < 20; rounds++) {
+    improved = false;
+    for (const a of open) {
+      for (const b of open) {
+        if (a === b) continue;
+        const pa = starter.get(a.key);
+        const pb = starter.get(b.key);
+        if (!a.pool(pb) || !b.pool(pa)) continue;
+        const now = slotScore(a, pa) + slotScore(b, pb);
+        const swapped = slotScore(a, pb) + slotScore(b, pa);
+        if (swapped > now + 0.05) {
+          starter.set(a.key, pb);
+          starter.set(b.key, pa);
+          startsAt.set(pb.playerId, a);
+          startsAt.set(pa.playerId, b);
+          improved = true;
+        }
+      }
+    }
+  }
+  for (const [key, p] of starter) {
+    const slot = SLOTS.find((s) => s.key === key);
+    filled.get(key).push(describe(slot, p, abilities));
   }
 
   // Backups: the spot's best player after the starter, whoever he is; then,
