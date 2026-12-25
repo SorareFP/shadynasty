@@ -120,7 +120,7 @@ function missingTransfersNote(season, team, transfers) {
   const parts = [];
   if (total != null && hs != null && total - hs > transfers.length) {
     const signed = total - hs;
-    parts.push(`The game shows <strong>${signed} transfers</strong> signed with ${esc(team.name)}, but only ${transfers.length} are known by name, so the other ${signed - transfers.length} aren't in this lineup yet. Dynasty Rewired's last portal snapshot came before they signed; they'll appear once the new season's roster arrives, or sooner if they're added to the signed-transfers list.`);
+    parts.push(`The game shows <strong>${signed} transfers</strong> signed with ${esc(team.name)}, but only ${transfers.length} are known by name, so ${signed - transfers.length === 1 ? 'the other one isn\'t' : `the other ${signed - transfers.length} aren\'t`} in this lineup yet. Dynasty Rewired's last portal snapshot came before ${signed - transfers.length === 1 ? 'he' : 'they'} signed; ${signed - transfers.length === 1 ? 'he\'ll' : 'they\'ll'} appear once the new season's roster arrives, or sooner if added to the signed-transfers list.`);
   }
   if (missing.length) parts.push(`Not found in the portal: ${missing.map(esc).join(', ')}.`);
   return parts.length ? `<p class="note warn">${parts.join(' ')}</p>` : '';
