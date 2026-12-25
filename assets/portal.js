@@ -37,7 +37,9 @@
       // Star and Elite always; Normal and Impact only when already 90 or better.
       if (!(r.devId >= 2 || r.overall >= 90)) return false;
     } else if (f.dev.value && !(r.devId >= Number(f.dev.value))) return false;
-    if (f.stars.value && !(r.stars >= Number(f.stars.value))) return false;
+    if (f.stars.value === 'max2') {
+      if (!(r.stars <= 2)) return false;
+    } else if (f.stars.value && !(r.stars >= Number(f.stars.value))) return false;
     if (f.min.value && !(r.overall >= Number(f.min.value))) return false;
     if (f.nilmax.value !== '' && r.nil !== null && r.nil !== undefined && !(r.nil <= Number(f.nilmax.value))) return false;
     if (f.name.value && r.name.toLowerCase().indexOf(f.name.value.trim().toLowerCase()) < 0) return false;
