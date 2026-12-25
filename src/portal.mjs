@@ -21,6 +21,11 @@ export function nextYear(year) {
 
 const isSenior = (p) => String(p.year ?? '').startsWith('SR');
 
+// A portal entry's star rating as the game shows it. Dynasty Rewired stores
+// portal stars from 0 to 4 (recruits are stored 1 to 5), so add one: its top
+// 16 by national rank are its "4", which the game shows as five stars.
+export const portalStars = (e) => (e?.stars == null ? null : Number(e.stars) + 1);
+
 // The newest transfer portal capture in a season, or null.
 export function portalCapture(season) {
   const caps = (season?.recruiting?.captures ?? []).filter((c) => c.dataset === 'transfer_portal' && c.portal?.length);
@@ -135,7 +140,8 @@ export function portalBoard(season, teamId) {
       nil: p.nilCompensation ?? null,
       dev: DEV_TRAITS[p.devTraitId] ?? null,
       devId: p.devTraitId ?? null,
-      stars: e.stars ?? null,
+      // The portal capture counts stars from 0 (0-4); the game shows 1-5.
+      stars: portalStars(e),
       rank: e.nationalRank ?? null,
       posRank: e.positionRank ?? null,
       from: teamName(e.previousTeamIndex) ?? p.team,

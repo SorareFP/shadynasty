@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchPortalPlayers, LOOKUP_VERSION } from '../scripts/portal.mjs';
 import { createClient } from '../scripts/api.mjs';
-import { portalBoard, bestTargets, nextYear, incomingTransfers, withTransfers } from '../src/portal.mjs';
+import { portalBoard, bestTargets, nextYear, incomingTransfers, withTransfers, portalStars } from '../src/portal.mjs';
 import { depthChart } from '../src/depth.mjs';
 import { build } from '../scripts/build.mjs';
 
@@ -194,4 +194,14 @@ test('the lookup keeps each player\'s NIL and is redone once for an older lookup
   const season = { recruiting: { captures: [portalCapture] }, portalPlayers: doc, rosters: { mine: rosters.mine } };
   const board = portalBoard(season, 'mine');
   assert.ok(board.rows.every((r) => typeof r.nil === 'number'));
+});
+
+test('portal stars read as the game shows them: stored 0-4, shown 1-5', async () => {
+  assert.equal(portalStars({ stars: 0 }), 1);
+  assert.equal(portalStars({ stars: 4 }), 5);
+  assert.equal(portalStars({}), null);
+  const lookup = await fetchPortalPlayers({ client: fakeClient(), league: 'L', year: 2037, portal: portalCapture, archived: null, delayMs: 0 });
+  const board = portalBoard({ recruiting: { captures: [portalCapture] }, portalPlayers: lookup, rosters: { mine: rosters.mine } }, 'mine');
+  // Big Nose is stored as a 4 (the portal's top tier): five stars in the game.
+  assert.equal(board.rows.find((r) => r.name === 'Big Nose').stars, 5);
 });

@@ -47,6 +47,7 @@ function boardSection(team) {
   <label>Position <select name="group"><option value="">All</option>${groups}</select></label>
   <label>Best spot <select name="slot"><option value="">Any</option>${slots}</select></label>
   <label>Dev trait <select name="dev"><option value="">Any</option><option value="1">Impact or better</option><option value="2">Star or better</option><option value="2or90">Star or better, or 90+ OVR</option><option value="3">Elite</option></select></label>
+  <label>Stars <select name="stars"><option value="">Any</option><option value="5">5 only</option><option value="4">4 and up</option><option value="3">3 and up</option><option value="2">2 and up</option></select></label>
   <label>Min OVR <input name="min" type="number" min="0" max="99" step="1" inputmode="numeric" style="width:5rem"></label>
   <label title="Keep players whose NIL figure is at most this. Players with no NIL figure are kept.">NIL up to <input name="nilmax" type="number" min="0" step="5" inputmode="numeric" style="width:5.5rem"></label>
   <label>Name <input name="name" type="search" placeholder="Search"></label>
