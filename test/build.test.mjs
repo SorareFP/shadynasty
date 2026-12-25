@@ -206,3 +206,25 @@ test('team needs open on the owner team with a picker for the others', async () 
   assert.match(html, /<div class="needs" data-team="829161493" hidden>/);
   assert.ok(html.includes('<option value="all">All teams</option>'));
 });
+
+test('links to scripts, styles and data carry a content version, so browsers never mix old and new', async () => {
+  const { versionLinks } = await import('../scripts/build.mjs');
+  const files = {
+    'a.html': '<link href="style.css"><script>window.D = "d.json";</script><script src="app.js"></script><a href="b.html">b</a>',
+    'b.html': '<script src="app.js"></script>',
+    'app.js': "fetch('d.json')",
+    'style.css': 'body{}',
+    'd.json': '[1]',
+  };
+  versionLinks(files);
+  assert.match(files['app.js'], /fetch\('d\.json\?v=[0-9a-f]{10}'\)/);
+  assert.match(files['a.html'], /href="style\.css\?v=[0-9a-f]{10}"/);
+  assert.match(files['a.html'], /"d\.json\?v=[0-9a-f]{10}"/);
+  assert.match(files['a.html'], /src="app\.js\?v=[0-9a-f]{10}"/);
+  assert.match(files['a.html'], /href="b\.html"/);
+  const v1 = /app\.js\?v=(\w+)/.exec(files['b.html'])[1];
+  const again = { 'b.html': '<script src="app.js"></script>', 'app.js': "fetch('d.json')", 'd.json': '[2]' };
+  versionLinks(again);
+  // New data changes the script's version too, since the script names the data.
+  assert.notEqual(/app\.js\?v=(\w+)/.exec(again['b.html'])[1], v1);
+});
