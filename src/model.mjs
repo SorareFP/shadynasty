@@ -4,8 +4,21 @@ import { LEADER_CATEGORIES } from './statcodes.mjs';
 
 const LEADERS_SHOWN = 5;
 
+// The teams users played that season, from the schedule. Right for results
+// and history: a coach who changes schools after the season still counts at
+// his old team for that season's games.
 export function userTeams(season) {
   return (season?.schedule?.teams ?? []).filter((t) => t.userControlled);
+}
+
+// The teams users coach now, from the coach data, which follows a coach to a
+// new school as soon as he moves (the schedule only does next season). Falls
+// back to userTeams when there is no coach data. Each team carries its coach.
+export function currentTeams(season) {
+  const coaches = (season?.coaches?.active ?? []).filter((c) => c.userControlled && c.role === 'HC' && c.teamId);
+  if (!coaches.length) return userTeams(season);
+  const byId = new Map((season?.schedule?.teams ?? []).map((t) => [t.teamId, t]));
+  return coaches.map((c) => ({ ...(byId.get(c.teamId) ?? { teamId: c.teamId, name: c.school }), name: byId.get(c.teamId)?.name ?? c.school, coach: c.name }));
 }
 
 function teamGames(season, teamId) {
@@ -189,7 +202,7 @@ function latestCapture(season, dataset, has) {
 export function classRankings(season) {
   const cap = latestCapture(season, 'top_classes', (c) => c.classes?.length);
   if (!cap) return [];
-  const users = new Set(userTeams(season).map((t) => t.teamId));
+  const users = new Set(currentTeams(season).map((t) => t.teamId));
   return [...cap.classes]
     .sort((a, b) => a.rank - b.rank)
     .map((c) => ({ ...c, isUser: users.has(c.teamId) }));

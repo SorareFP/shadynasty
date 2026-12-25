@@ -1,9 +1,9 @@
 import { esc, layout, scroll, num, DASH } from '../html.mjs';
 import {
-  classRankings, classRankingsLabel, prospects, userTeams, rosterNeeds, positionGroup, POSITION_TARGETS, activeSeason,
+  classRankings, classRankingsLabel, prospects, currentTeams, rosterNeeds, positionGroup, POSITION_TARGETS, activeSeason,
 } from '../model.mjs';
 import { SCHEMES, ROLES, rolesFor } from '../schemes.mjs';
-import { DEFAULT_TEAM } from '../config.mjs';
+import { DEFAULT_TEAM, OWNER_COACH } from '../config.mjs';
 import { FLAGS, RULES, flagsFor } from '../flags.mjs';
 
 export const PAGE_SIZE = 100;
@@ -71,9 +71,9 @@ function needsTable(team, rows) {
 }
 
 function needsSection(season) {
-  const teams = userTeams(season);
+  const teams = currentTeams(season);
   if (!teams.length) return `<p class="muted">No user teams found. ${DASH}</p>`;
-  const chosen = (teams.find((t) => t.name === DEFAULT_TEAM) ?? teams[0]).teamId;
+  const chosen = (teams.find((t) => t.coach === OWNER_COACH) ?? teams.find((t) => t.name === DEFAULT_TEAM) ?? teams[0]).teamId;
   const picker = teams.length > 1
     ? `<label class="team-pick">Team <select id="needs-team">${teams.map((t) => `<option value="${esc(t.teamId)}"${t.teamId === chosen ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}<option value="all">All teams</option></select></label>`
     : '';

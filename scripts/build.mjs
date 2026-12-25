@@ -4,7 +4,7 @@ import { mkdir, writeFile, copyFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadArchive } from '../src/archive.mjs';
-import { userTeams, activeSeason } from '../src/model.mjs';
+import { currentTeams, activeSeason } from '../src/model.mjs';
 import { teamFile, depthFile, portalFile, portalData, hasPortal } from '../src/html.mjs';
 import * as portal from '../src/pages/portal.mjs';
 import * as depth from '../src/pages/depth.mjs';
@@ -27,7 +27,7 @@ export async function build({ dataDir, outDir }) {
     'history.html': history.render(archive),
     'prospects.json': JSON.stringify(recruiting.prospectRows(season)),
   };
-  for (const t of userTeams(season)) {
+  for (const t of currentTeams(season)) {
     files[teamFile(t)] = team.render(archive, t.teamId);
     files[depthFile(t)] = depth.render(archive, t.teamId);
     if (hasPortal(season)) {

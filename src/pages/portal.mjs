@@ -1,5 +1,5 @@
 import { esc, layout, scroll, num, portalFile, DASH } from '../html.mjs';
-import { userTeams, activeSeason, POSITION_TARGETS } from '../model.mjs';
+import { currentTeams, activeSeason, POSITION_TARGETS } from '../model.mjs';
 import { portalBoard, bestTargets, slotFamily } from '../portal.mjs';
 import { SLOTS } from '../depth.mjs';
 
@@ -61,7 +61,7 @@ ${scroll(`<table id="portal-table" class="compact">
 
 export function render(archive, teamId, dataFile) {
   const season = activeSeason(archive);
-  const teams = userTeams(season);
+  const teams = currentTeams(season);
   const team = teams.find((t) => t.teamId === teamId) ?? { name: 'Team' };
   const others = teams.filter((t) => t.teamId !== teamId);
   const board = portalBoard(season, teamId);

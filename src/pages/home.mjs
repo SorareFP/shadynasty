@@ -1,5 +1,5 @@
 import { esc, layout, scroll, teamFile, DASH } from '../html.mjs';
-import { userTeams, teamSummary, top25, activeSeason } from '../model.mjs';
+import { currentTeams, teamSummary, top25, activeSeason } from '../model.mjs';
 
 export function gameLine(g) {
   if (!g) return DASH;
@@ -51,7 +51,7 @@ export function render(archive) {
       body: '<h1>Home</h1><p>No data yet. The site fills in after the league\'s next advance is captured.</p>',
     });
   }
-  const teams = userTeams(season);
+  const teams = currentTeams(season);
   const poll = top25(season);
   const body = `<h1 class="sr">Home</h1>
 <section class="cards">${teams.map((t) => teamCard(season, t)).join('') || `<p class="muted">No user teams found. ${DASH}</p>`}</section>

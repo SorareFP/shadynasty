@@ -1,7 +1,7 @@
 // Shared HTML helpers: escaping, page shell, navigation.
 
-import { userTeams, activeSeason } from './model.mjs';
-import { DEFAULT_TEAM } from './config.mjs';
+import { currentTeams, activeSeason } from './model.mjs';
+import { DEFAULT_TEAM, OWNER_COACH } from './config.mjs';
 import { portalCapture } from './portal.mjs';
 
 export const DASH = '—';
@@ -28,11 +28,11 @@ export const hasPortal = (season) => Boolean(portalCapture(season) && season?.po
 
 export function navItems(archive) {
   const season = activeSeason(archive);
-  const teams = userTeams(season);
-  const mine = teams.find((t) => t.name === DEFAULT_TEAM) ?? teams[0];
+  const teams = currentTeams(season);
+  const mine = teams.find((t) => t.coach === OWNER_COACH) ?? teams.find((t) => t.name === DEFAULT_TEAM) ?? teams[0];
   return [
     { key: 'home', label: 'Home', href: 'index.html' },
-    ...userTeams(season).map((t) => ({ key: `team-${t.teamId}`, label: t.name, href: teamFile(t) })),
+    ...teams.map((t) => ({ key: `team-${t.teamId}`, label: t.name, href: teamFile(t) })),
     { key: 'h2h', label: 'Head-to-head', href: 'head-to-head.html' },
     ...(mine ? [{ key: 'depth', label: 'Depth chart', href: depthFile(mine) }] : []),
     { key: 'recruiting', label: 'Recruiting', href: 'recruiting.html' },

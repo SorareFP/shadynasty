@@ -85,7 +85,14 @@ function requireData(response, what) {
   return response.data;
 }
 
-const userTeamIds = (schedule) => (schedule?.teams ?? []).filter((t) => t.userControlled).map((t) => t.teamId);
+// The teams users coach now: the coach data follows a coach to a new school
+// straight away, while the schedule only does from next season. Falls back to
+// the schedule when the coach data names nobody.
+function userTeamIds(schedule, coaches) {
+  const fromCoaches = (coaches?.active ?? []).filter((c) => c.userControlled && c.role === 'HC' && c.teamId).map((c) => c.teamId);
+  if (fromCoaches.length) return [...new Set(fromCoaches)];
+  return (schedule?.teams ?? []).filter((t) => t.userControlled).map((t) => t.teamId);
+}
 
 // Fetches one season into memory and returns the merged files to write.
 async function fetchSeason({ client, league, dataDir, year, rosterTeamIds, portalDelayMs = null }) {
@@ -94,11 +101,13 @@ async function fetchSeason({ client, league, dataDir, year, rosterTeamIds, porta
   const files = {};
 
   let schedule = null;
+  let coaches = null;
   for (const name of DATASETS) {
     const fresh = requireData(await client.get(`${base}/${name}`), `${year} ${name}`);
     const merged = mergeDataset(name, await readJson(join(dir, `${name}.json`)), fresh);
     files[join(dir, `${name}.json`)] = merged;
     if (name === 'schedule') schedule = merged;
+    if (name === 'coaches') coaches = merged;
   }
 
   const games = await client.getAllBoxScores(league, year);
@@ -107,7 +116,7 @@ async function fetchSeason({ client, league, dataDir, year, rosterTeamIds, porta
   files[join(dir, 'box-scores.json')] = { games: mergeByKey(archivedGames, games, (g) => g.gameId) };
 
   // The merged schedule still names the user teams when the fresh one came back empty.
-  for (const id of rosterTeamIds ?? userTeamIds(schedule)) {
+  for (const id of rosterTeamIds ?? userTeamIds(schedule, coaches)) {
     const roster = requireData(await client.get(`${base}/rosters/${id}`), `${year} roster ${id}`);
     const file = join(dir, 'rosters', `${id}.json`);
     if (!has(roster.players) && existsSync(file)) continue;

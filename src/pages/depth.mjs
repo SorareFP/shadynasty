@@ -1,5 +1,5 @@
 import { esc, layout, scroll, num, depthFile, DASH } from '../html.mjs';
-import { userTeams, activeSeason } from '../model.mjs';
+import { currentTeams, activeSeason } from '../model.mjs';
 import { depthChart } from '../depth.mjs';
 import { positionChanges } from '../positions.mjs';
 import { portalCapture, incomingTransfers, withTransfers, ownPortalIds, nextYear } from '../portal.mjs';
@@ -47,7 +47,7 @@ export const SETUP_NOTES = {
 
 export function render(archive, teamId) {
   const season = activeSeason(archive);
-  const teams = userTeams(season);
+  const teams = currentTeams(season);
   const team = teams.find((t) => t.teamId === teamId) ?? { name: 'Team' };
   const transfers = incomingTransfers(season, teamId);
   const captured = season?.rosters?.[teamId];

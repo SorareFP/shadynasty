@@ -104,7 +104,7 @@ test('an empty archive builds a placeholder site', async () => {
   assert.ok(pages['index.html'].includes('No data'));
 });
 
-test('pages follow whichever teams are user controlled', async () => {
+test('without coach data, pages follow the schedule\'s user teams', async () => {
   const dir = await copyFixtures();
   const file = join(dir, '2037', 'schedule.json');
   const schedule = await readJson(file);
@@ -113,10 +113,33 @@ test('pages follow whichever teams are user controlled', async () => {
     if (t.name === 'Arizona State') t.userControlled = true;
   }
   await writeJson(file, schedule);
+  const coachFile = join(dir, '2037', 'coaches.json');
+  const coaches = await readJson(coachFile);
+  for (const c of coaches.active) c.userControlled = false;
+  await writeJson(coachFile, coaches);
   const { pages } = await buildFrom(dir);
   assert.ok('team-arizona-state.html' in pages);
   assert.ok(!('team-texas.html' in pages));
   assert.ok(pages['index.html'].includes('href="team-arizona-state.html"'));
+});
+
+test('when a coach changes schools, his pages move with him straight away', async () => {
+  const dir = await copyFixtures();
+  // The schedule still has him at Texas (he coached them all season); the
+  // coach data already has him at Arizona State.
+  const coachFile = join(dir, '2037', 'coaches.json');
+  const coaches = await readJson(coachFile);
+  const me = coaches.active.find((c) => c.name === 'Hogg McDoggnald Jr.');
+  me.school = 'Arizona State';
+  me.teamId = '829161477';
+  await writeJson(coachFile, coaches);
+  const { pages } = await buildFrom(dir);
+  assert.ok('team-arizona-state.html' in pages);
+  assert.ok('team-clemson.html' in pages);
+  assert.ok(!('team-texas.html' in pages));
+  assert.ok(!('depth-texas.html' in pages));
+  // The owner's team is the one the nav's depth chart link opens on.
+  assert.ok(pages['index.html'].includes('href="depth-arizona-state.html"'));
 });
 
 test('a second season appears in history and becomes current', async () => {
