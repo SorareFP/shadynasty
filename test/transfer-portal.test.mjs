@@ -4,7 +4,7 @@ import { mkdtemp, cp, readFile, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchPortalPlayers } from '../scripts/portal.mjs';
+import { fetchPortalPlayers, LOOKUP_VERSION } from '../scripts/portal.mjs';
 import { createClient } from '../scripts/api.mjs';
 import { portalBoard, bestTargets, nextYear, incomingTransfers, withTransfers } from '../src/portal.mjs';
 import { depthChart } from '../src/depth.mjs';
@@ -12,7 +12,7 @@ import { build } from '../scripts/build.mjs';
 
 const dl = (id, name, weight, strength, year = 'JR') => ({
   playerId: id, name, position: 'DL', positionCode: 12, year, overall: 80, heightInches: 75, weightPounds: weight,
-  devTraitId: 2, ratings: { PSTR: strength, PBSG: strength, PLPM: strength, PTAK: 70, PLPU: 70 },
+  devTraitId: 2, nilCompensation: weight === 330 ? 120 : 15, ratings: { PSTR: strength, PBSG: strength, PLPM: strength, PTAK: 70, PLPU: 70 },
 });
 
 // Two schools: ours (index 7) and Bama (index 3). Bama's nose tackle is in the portal.
@@ -88,7 +88,7 @@ test('players who have left their roster keep their archived record', async () =
 });
 
 test('a name that is on no roster is not searched for again with the same rosters and capture', async () => {
-  const archived = { runId: 'run1', portalCapturedAt: portalCapture.capturedAt ?? null, teams: {}, players: { b1: {} } };
+  const archived = { version: LOOKUP_VERSION, runId: 'run1', portalCapturedAt: portalCapture.capturedAt ?? null, teams: {}, players: { b1: {} } };
   const client = fakeClient();
   assert.equal(await fetchPortalPlayers({ client, league: 'L', year: 2037, portal: portalCapture, archived, delayMs: 0 }), null);
   assert.equal(client.calls.length, 1);
@@ -178,4 +178,20 @@ test('players committed to a team join its lineup as transfers', async () => {
   assert.equal(withTransfers(roster, incoming).players.length, 1);
   const listed = depthChart(roster).slots.flatMap((s) => s.players);
   assert.ok(listed.some((p) => p.name === 'Our Transfer' && p.transferFrom === 'Texas'));
+});
+
+test('the lookup keeps each player\'s NIL and is redone once for an older lookup', async () => {
+  const doc = await fetchPortalPlayers({ client: fakeClient(), league: 'L', year: 2037, portal: portalCapture, archived: null, delayMs: 0 });
+  assert.equal(doc.version, LOOKUP_VERSION);
+  assert.ok(Object.values(doc.players).every((p) => typeof p.nilCompensation === 'number'));
+  // An archive written before NIL was kept: same rosters, same capture, but redone.
+  const old = { ...doc, version: undefined };
+  const client = fakeClient();
+  const again = await fetchPortalPlayers({ client, league: 'L', year: 2037, portal: portalCapture, archived: old, delayMs: 0 });
+  assert.ok(again);
+  assert.ok(client.calls.length > 1);
+  // And the board passes it on.
+  const season = { recruiting: { captures: [portalCapture] }, portalPlayers: doc, rosters: { mine: rosters.mine } };
+  const board = portalBoard(season, 'mine');
+  assert.ok(board.rows.every((r) => typeof r.nil === 'number'));
 });

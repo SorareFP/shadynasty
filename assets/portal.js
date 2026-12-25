@@ -38,6 +38,7 @@
       if (!(r.devId >= 2 || r.overall >= 90)) return false;
     } else if (f.dev.value && !(r.devId >= Number(f.dev.value))) return false;
     if (f.min.value && !(r.overall >= Number(f.min.value))) return false;
+    if (f.nilmax.value !== '' && r.nil !== null && r.nil !== undefined && !(r.nil <= Number(f.nilmax.value))) return false;
     if (f.name.value && r.name.toLowerCase().indexOf(f.name.value.trim().toLowerCase()) < 0) return false;
     if (f.listed.checked && !r.listed) return false;
     if (f.upgrades.checked && !(r.upgrade > 0)) return false;
@@ -57,6 +58,7 @@
       '<td class="n">' + up + (r.replaces ? '<br><span class="muted small">over ' + esc(r.replaces) + '</span>' : '') + '</td>' +
       '<td>' + (r.myRank ? '#' + r.myRank + ' <span class="muted small">(' + esc(r.myInfluence) + ')</span>' : '<span class="muted">No</span>') + '</td>' +
       '<td class="n">' + esc(r.stars) + '★</td>' +
+      '<td class="n">' + (r.nil === null || r.nil === undefined ? '—' : esc(r.nil)) + '</td>' +
       '<td class="n">' + esc(r.rank) + '</td>' +
       '<td class="names">' + esc(r.topSchools.join(', ')) + '</td>' +
       '<td>' + (r.committed ? 'Committed: ' + esc(r.committed) : 'Open') + '</td></tr>';

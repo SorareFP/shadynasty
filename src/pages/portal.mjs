@@ -15,7 +15,7 @@ function playerCell(r) {
 function targetsTable(rows, team) {
   if (!rows.length) return `<p class="muted">No player who lists ${esc(team)} would start over next season's lineup yet.</p>`;
   return scroll(`<table class="compact depth">
-<thead><tr><th>Player</th><th class="n">OVR</th><th>Dev</th><th>Spot</th><th class="n">Fit</th><th class="n">Upgrade</th><th>Would replace</th><th>${esc(team)} on his list</th><th class="n">Stars</th></tr></thead>
+<thead><tr><th>Player</th><th class="n">OVR</th><th>Dev</th><th>Spot</th><th class="n">Fit</th><th class="n">Upgrade</th><th>Would replace</th><th>${esc(team)} on his list</th><th class="n">Stars</th><th class="n" title="His NIL figure in the game data">NIL</th></tr></thead>
 <tbody>${rows.map((r) => `<tr>
   ${playerCell(r)}
   <td class="n">${esc(r.overall)}</td>
@@ -25,7 +25,8 @@ function targetsTable(rows, team) {
   <td class="n">${upgradeCell(r.upgrade)}</td>
   <td class="names">${esc(r.replaces)}</td>
   <td>${listCell(r)}</td>
-  <td class="n">${esc(r.stars)}★</td></tr>`).join('')}</tbody></table>`);
+  <td class="n">${esc(r.stars)}★</td>
+  <td class="n">${r.nil == null ? '—' : esc(r.nil)}</td></tr>`).join('')}</tbody></table>`);
 }
 
 function holesTable(holes) {
@@ -47,6 +48,7 @@ function boardSection(team) {
   <label>Best spot <select name="slot"><option value="">Any</option>${slots}</select></label>
   <label>Dev trait <select name="dev"><option value="">Any</option><option value="1">Impact or better</option><option value="2">Star or better</option><option value="2or90">Star or better, or 90+ OVR</option><option value="3">Elite</option></select></label>
   <label>Min OVR <input name="min" type="number" min="0" max="99" step="1" inputmode="numeric" style="width:5rem"></label>
+  <label title="Keep players whose NIL figure is at most this. Players with no NIL figure are kept.">NIL up to <input name="nilmax" type="number" min="0" step="5" inputmode="numeric" style="width:5.5rem"></label>
   <label>Name <input name="name" type="search" placeholder="Search"></label>
   <label class="check"><input name="listed" type="checkbox"> Lists ${esc(team)}</label>
   <label class="check"><input name="upgrades" type="checkbox"> Upgrades only</label>
@@ -54,7 +56,7 @@ function boardSection(team) {
 </form>
 <p class="muted small" id="portal-count" aria-live="polite"></p>
 ${scroll(`<table id="portal-table" class="compact">
-<thead><tr>${th('Player', 'name')}${th('OVR', 'overall', true)}${th('Dev', 'devId')}${th('Best spot', 'slotLabel')}${th('Fit', 'fit', true)}${th('Upgrade', 'upgrade', true)}${th(`${esc(team)} on list`, 'myRank')}${th('Stars', 'stars', true)}${th('Rank', 'rank', true)}${th('Top schools', 'topSchools')}${th('Status', 'committed')}</tr></thead>
+<thead><tr>${th('Player', 'name')}${th('OVR', 'overall', true)}${th('Dev', 'devId')}${th('Best spot', 'slotLabel')}${th('Fit', 'fit', true)}${th('Upgrade', 'upgrade', true)}${th(`${esc(team)} on list`, 'myRank')}${th('Stars', 'stars', true)}${th('NIL', 'nil', true)}${th('Rank', 'rank', true)}${th('Top schools', 'topSchools')}${th('Status', 'committed')}</tr></thead>
 <tbody></tbody></table>`)}
 <button type="button" id="portal-more" hidden>Show more</button>`;
 }
@@ -83,7 +85,7 @@ export function render(archive, teamId, dataFile) {
 <div class="hub-main">
 <section>
   <h2>Best targets</h2>
-  <p class="muted small">Players who list ${esc(team.name)} among their schools, haven't committed, and would start for you. "#3 (44)" means ${esc(team.name)} is third on his list, with 44 influence; the higher the number, the more he likes you. Ratings are from this season, so expect most players to grow a few points before next year.</p>
+  <p class="muted small">Players who list ${esc(team.name)} among their schools, haven't committed, and would start for you. "#3 (44)" means ${esc(team.name)} is third on his list, with 44 influence; the higher the number, the more he likes you. Fit and upgrade compare everyone as they should be next season, with this offseason's growth projected from dev trait and class.</p>
   ${targetsTable(targets, team.name)}
 </section>
 <section id="portal">

@@ -19,6 +19,9 @@ function latestRun(rosters) {
   return runs.sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0)).at(-1) ?? null;
 }
 
+// Bump when compact() keeps a new field, so archived lookups are redone once.
+export const LOOKUP_VERSION = 2;
+
 function compact(player, team, abilities) {
   return {
     playerId: player.playerId,
@@ -31,6 +34,7 @@ function compact(player, team, abilities) {
     heightInches: player.heightInches ?? null,
     weightPounds: player.weightPounds ?? null,
     devTraitId: player.devTraitId ?? null,
+    nilCompensation: player.nilCompensation ?? null,
     ratings: player.ratings ?? {},
     abilities: abilities.get(player.playerId) ?? [],
     teamId: team.teamId,
@@ -54,7 +58,8 @@ export async function fetchPortalPlayers({ client, league, year, portal, archive
   // the same rosters and the same portal capture are never searched twice.
   const sameRun = archived?.runId === run.id;
   const samePortal = (archived?.portalCapturedAt ?? null) === (portal.capturedAt ?? null);
-  if (archived && sameRun && (!missing || samePortal)) return null;
+  const current = archived?.version === LOOKUP_VERSION;
+  if (archived && current && sameRun && (!missing || samePortal)) return null;
 
   // Start from the players already archived: they keep their last known
   // ratings and old team after they drop off their school's roster.
@@ -94,5 +99,5 @@ export async function fetchPortalPlayers({ client, league, year, portal, archive
   // Keep earlier mappings for indexes no player turned up for this time.
   for (const [index, t] of Object.entries(archived?.teams ?? {})) if (!(index in teams)) teams[index] = t;
 
-  return { runId: run.id, portalCapturedAt: portal.capturedAt ?? null, teams, players };
+  return { version: LOOKUP_VERSION, runId: run.id, portalCapturedAt: portal.capturedAt ?? null, teams, players };
 }

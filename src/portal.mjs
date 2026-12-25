@@ -132,6 +132,7 @@ export function portalBoard(season, teamId) {
       year: p.year,
       next: nextYear(p.year),
       overall: p.overall,
+      nil: p.nilCompensation ?? null,
       dev: DEV_TRAITS[p.devTraitId] ?? null,
       devId: p.devTraitId ?? null,
       stars: e.stars ?? null,
