@@ -218,3 +218,5 @@ table.depth td.leaving { background: var(--user-bg); }
 .new { font-size: 0.75rem; font-weight: 600; padding: 0 0.3rem; border-radius: 2px; background: var(--user-bg); white-space: nowrap; }
 table.depth td.spot { min-width: 9rem; }
 .setup { display: block; margin-top: 0.25rem; font-size: 0.8rem; line-height: 1.3; color: var(--muted); }
+
+.note.warn { border-left-color: #c77d00; }

@@ -42,6 +42,8 @@ export async function loadArchive(dataDir) {
       coaches: await readJson(join(s, 'coaches.json')),
       awards: await readJson(join(s, 'awards.json')),
       portalPlayers: await readJson(join(s, 'portal-players.json')),
+      // Transfers signed after the last portal snapshot, by name, per team id.
+      signedTransfers: await readJson(join(s, 'signed-transfers.json')),
       rosters,
     };
   }

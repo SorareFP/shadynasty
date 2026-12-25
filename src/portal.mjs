@@ -60,11 +60,34 @@ export function incomingTransfers(season, teamId) {
   const lookup = season?.portalPlayers;
   const index = teamIndex(lookup, teamId);
   if (!capture || !lookup?.players || index == null) return [];
-  return capture.portal
+  const found = capture.portal
     .filter((e) => e.committedTeamIndex != null && String(e.committedTeamIndex) === String(index))
     .map((e) => lookup.players[e.playerId])
-    .filter(Boolean)
-    .map((p) => ({ ...p, transferFrom: p.team }));
+    .filter(Boolean);
+  const ids = new Set(found.map((p) => String(p.playerId)));
+  for (const p of signedByName(season, teamId).players) {
+    if (!ids.has(String(p.playerId))) { ids.add(String(p.playerId)); found.push(p); }
+  }
+  return found.map((p) => ({ ...p, transferFrom: p.team }));
+}
+
+const normName = (n) => String(n ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Transfers listed by name in signed-transfers.json (for signings the portal
+// snapshots missed), matched to the portal lookup. Names may carry a position,
+// "Seth Starr WR", to pick between two players with the same name.
+export function signedByName(season, teamId) {
+  const names = season?.signedTransfers?.[teamId] ?? [];
+  const players = Object.values(season?.portalPlayers?.players ?? {});
+  const out = { players: [], missing: [] };
+  for (const raw of names) {
+    const want = normName(raw);
+    let hits = players.filter((p) => normName(p.name) === want);
+    if (!hits.length) hits = players.filter((p) => normName(`${p.name} ${p.position}`) === want);
+    if (hits.length === 1) out.players.push(hits[0]);
+    else out.missing.push(raw);
+  }
+  return out;
 }
 
 // The roster with incoming transfers added (once each: after the new season

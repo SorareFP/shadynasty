@@ -2,7 +2,7 @@ import { esc, layout, scroll, num, depthFile, DASH } from '../html.mjs';
 import { currentTeams, activeSeason } from '../model.mjs';
 import { depthChart } from '../depth.mjs';
 import { positionChanges } from '../positions.mjs';
-import { portalCapture, incomingTransfers, withTransfers, ownPortalIds, nextYear } from '../portal.mjs';
+import { portalCapture, incomingTransfers, withTransfers, ownPortalIds, nextYear, signedByName } from '../portal.mjs';
 import { projectRoster, beforeTraining, isSenior } from '../progression.mjs';
 import { DEV_TRAITS } from '../statcodes.mjs';
 import { changesSection } from './position-changes.mjs';
@@ -86,6 +86,7 @@ export function render(archive, teamId) {
 <p class="note">A recommended lineup for the Air Raid offense and the 3-3-5 Tite defense, worked out from each player's ratings. The site cannot see the depth chart you have set in the game, so this is who should play where, not who does.</p>
 <p class="muted small">The number in the box is how well a player's ratings suit that spot (99 is best), using the ratings each scheme's video says matter there. Nobody starts at two spots, but a spot's backups are simply its next best players, so a starter elsewhere can be the backup too, as the game allows. If he slides over, his own backup steps in. ${nextSeason ? '' : `Shaded players are seniors${leaving ? `; ${leaving} of your starters here leave after this season` : ''}.`}</p>
 ${nextSeason ? `<p class="note">It's the offseason, so this is next season's lineup: the ${gone} senior${gone === 1 ? '' : 's'} and portal leavers are gone, and classes are next season's.${projected ? ` Ratings are projected one offseason forward from each player's dev trait and class, from how this league's players actually grew: over an offseason their best ratings closed about 20% of the gap to 99 for Elite, 19% for Star, 12% for Impact and 11% for Normal, more for freshmen and less for juniors. The <span class="gain">+</span> beside a fit score is the projected growth; OVR is today's.` : ' Training has already run, so the ratings are the real ones.'}</p>` : ''}
+${missingTransfersNote(season, team, transfers)}
 ${transfers.length ? `<p class="note">Includes the ${transfers.length} transfer${transfers.length === 1 ? '' : 's'} who committed to ${esc(team.name)} (${transfers.map((p) => esc(p.name)).join(', ')}), marked <span class="new">new</span>, with their ratings from the portal. The game adds them to the roster when the new season starts; high school signees join then too, and appear here once Dynasty Rewired captures them.</p>` : ''}
 <section>
   <h2>Offense <span class="muted small">Air Raid</span></h2>
@@ -107,4 +108,20 @@ ${incomingSection(incomingSignees(season, team.name), classCommits(season, team.
 </section>`
     : `<h1>Depth chart: ${esc(team.name)}</h1><p class="muted">No roster captured for ${esc(team.name)} yet. ${DASH}</p>`;
   return layout({ archive, active: 'depth', title: `Depth chart: ${team.name}`, body });
+}
+
+// The class rankings count every commit, transfers included. When they show
+// more transfers than the portal snapshots name (signings after the last
+// snapshot), say so, since those players are missing from the lineup above.
+function missingTransfersNote(season, team, transfers) {
+  const total = classCommits(season, team.name);
+  const hs = incomingSignees(season, team.name)?.signees.length;
+  const missing = signedByName(season, team.teamId).missing;
+  const parts = [];
+  if (total != null && hs != null && total - hs > transfers.length) {
+    const signed = total - hs;
+    parts.push(`The game shows <strong>${signed} transfers</strong> signed with ${esc(team.name)}, but only ${transfers.length} are known by name, so the other ${signed - transfers.length} aren't in this lineup yet. Dynasty Rewired's last portal snapshot came before they signed; they'll appear once the new season's roster arrives, or sooner if they're added to the signed-transfers list.`);
+  }
+  if (missing.length) parts.push(`Not found in the portal: ${missing.map(esc).join(', ')}.`);
+  return parts.length ? `<p class="note warn">${parts.join(' ')}</p>` : '';
 }

@@ -205,3 +205,17 @@ test('portal stars read as the game shows them: stored 0-4, shown 1-5', async ()
   // Big Nose is stored as a 4 (the portal's top tier): five stars in the game.
   assert.equal(board.rows.find((r) => r.name === 'Big Nose').stars, 5);
 });
+
+test('transfers listed by name join the incoming list, matched to the portal lookup', async () => {
+  const { signedByName } = await import('../src/portal.mjs');
+  const lookup = await fetchPortalPlayers({ client: fakeClient(), league: 'L', year: 2037, portal: portalCapture, archived: null, delayMs: 0 });
+  const season = { recruiting: { captures: [portalCapture] }, portalPlayers: lookup, rosters: { mine: rosters.mine }, signedTransfers: { mine: ['big nose', 'Nobody Here'] } };
+  const named = signedByName(season, 'mine');
+  assert.deepEqual(named.players.map((p) => p.name), ['Big Nose']);
+  assert.deepEqual(named.missing, ['Nobody Here']);
+  const incoming = incomingTransfers(season, 'mine');
+  assert.ok(incoming.some((p) => p.name === 'Big Nose' && p.transferFrom));
+  // Listed twice (by snapshot and by name) still counts once.
+  const ids = incoming.map((p) => p.playerId);
+  assert.equal(new Set(ids).size, ids.length);
+});
