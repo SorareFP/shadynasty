@@ -14,9 +14,9 @@ function playerCell(r) {
 
 function targetsTable(rows, team) {
   if (!rows.length) return `<p class="muted">No player who lists ${esc(team)} would start over next season's lineup yet.</p>`;
-  return scroll(`<table class="compact depth">
-<thead><tr><th>Player</th><th class="n">OVR</th><th>Dev</th><th>Spot</th><th class="n">Fit</th><th class="n">Upgrade</th><th>Would replace</th><th>${esc(team)} on his list</th><th class="n">Stars</th><th class="n" title="His NIL figure in the game data">NIL</th></tr></thead>
-<tbody>${rows.map((r) => `<tr>
+  return scroll(`<table class="compact depth rec" data-show="${TARGETS_SHOWN}">
+<thead><tr><th>Player</th><th class="n">OVR</th><th>Dev</th><th>Spot</th><th class="n">Fit</th><th class="n">Upgrade</th><th>Would replace</th><th>${esc(team)} on his list</th><th class="n">Stars</th><th class="n" title="His NIL figure in the game data">NIL</th>${REMOVE_TH}</tr></thead>
+<tbody>${rows.map((r) => `<tr data-id="${esc(r.id)}">
   ${playerCell(r)}
   <td class="n">${esc(r.overall)}</td>
   <td>${esc(r.dev)}</td>
@@ -26,14 +26,23 @@ function targetsTable(rows, team) {
   <td class="names">${esc(r.replaces)}</td>
   <td>${listCell(r)}</td>
   <td class="n">${esc(r.stars)}★</td>
-  <td class="n">${r.nil == null ? '—' : esc(r.nil)}</td></tr>`).join('')}</tbody></table>`);
+  <td class="n">${r.nil == null ? '—' : esc(r.nil)}</td>${removeCell(r)}</tr>`).join('')}</tbody></table>`) + REMOVED_NOTE;
 }
+
+// The recommendation tables list spares beyond what they show, so a player
+// removed with the − button (kept in this browser) is replaced by the next.
+const TARGETS_SHOWN = 25;
+const VALUE_SHOWN = 15;
+const SPARES = 25;
+const REMOVE_TH = '<th><span class="visually-hidden">Remove</span></th>';
+const removeCell = (r) => `<td><button type="button" class="remove" data-id="${esc(r.id)}" title="Remove ${esc(r.name)} from these lists (locked out, or not interested)" aria-label="Remove ${esc(r.name)}">−</button></td>`;
+const REMOVED_NOTE = '<p class="muted small removed-note" hidden><span class="n-removed"></span> with − in this browser. <button type="button" class="link restore">Bring them all back</button></p>';
 
 function valueTable(rows, team) {
   if (!rows.length) return `<p class="muted">No cheap player who lists ${esc(team)} would start for you yet.</p>`;
-  return scroll(`<table class="compact depth">
-<thead><tr><th>Player</th><th class="n">OVR</th><th>Dev</th><th>Spot</th><th class="n">Upgrade</th><th class="n">NIL</th><th>${esc(team)} on his list</th><th class="n">Stars</th><th class="n" title="Upgrade + dev bonus + odds bonus − NIL ÷ 10">Value</th></tr></thead>
-<tbody>${rows.map((r) => `<tr>
+  return scroll(`<table class="compact depth rec" data-show="${VALUE_SHOWN}">
+<thead><tr><th>Player</th><th class="n">OVR</th><th>Dev</th><th>Spot</th><th class="n">Upgrade</th><th class="n">NIL</th><th>${esc(team)} on his list</th><th class="n">Stars</th><th class="n" title="Upgrade + dev bonus + odds bonus − NIL ÷ 10">Value</th>${REMOVE_TH}</tr></thead>
+<tbody>${rows.map((r) => `<tr data-id="${esc(r.id)}">
   ${playerCell(r)}
   <td class="n">${esc(r.overall)}</td>
   <td>${esc(r.dev)}</td>
@@ -42,7 +51,7 @@ function valueTable(rows, team) {
   <td class="n">${r.nil == null ? DASH : esc(r.nil)}</td>
   <td>${listCell(r)}</td>
   <td class="n">${esc(r.stars)}★</td>
-  <td class="n"><strong>${num(r.value, 1)}</strong></td></tr>`).join('')}</tbody></table>`);
+  <td class="n"><strong>${num(r.value, 1)}</strong></td>${removeCell(r)}</tr>`).join('')}</tbody></table>`) + REMOVED_NOTE;
 }
 
 function holesTable(holes) {
@@ -92,8 +101,8 @@ export function render(archive, teamId, dataFile) {
 
   const listed = board.rows.filter((r) => r.listed).length;
   const committed = board.rows.filter((r) => r.committed).length;
-  const targets = bestTargets(board);
-  const values = bestValue(board);
+  const targets = bestTargets(board, { limit: TARGETS_SHOWN + SPARES });
+  const values = bestValue(board, { limit: VALUE_SHOWN + SPARES });
   const body = `<header class="page-head">
   <h1>Transfer portal: ${esc(team.name)}</h1>
   <p class="muted small">${esc(board.capture.stage?.label)} · ${board.rows.length.toLocaleString('en-US')} players · ${listed} list ${esc(team.name)}${committed ? ` · ${committed} committed` : ''}${others.length ? ` · Other teams: ${others.map((t) => `<a href="${portalFile(t)}">${esc(t.name)}</a>`).join(', ')}` : ''}</p>
@@ -109,6 +118,7 @@ export function render(archive, teamId, dataFile) {
 <section id="value">
   <h2>Best value</h2>
   <p class="muted small">The most for the least: players who would start for you, ask for 25 NIL or less, and list ${esc(team.name)}. <strong>Value</strong> adds his upgrade, a bonus for dev trait (Impact +1.5, Star +3.5, Elite +5) and a bonus for your odds (first on his list +3, second +2, third +1.5, fourth or fifth +0.5), and takes off a point for every 10 NIL. No more than two players per spot.</p>
+  <p class="muted small">Locked out of a player, or pressed minus on him in the game? Press <strong>−</strong> on his row and he leaves both lists here, with the next best taking his place. The game data can't show lockouts, so this is kept in your browser (each device remembers its own).</p>
   ${valueTable(values, team.name)}
 </section>
 <section id="portal">
@@ -130,7 +140,7 @@ ${board.mine.length ? `<section>
 </div>`;
   return layout({
     archive, active: 'portal', title: `Transfer portal: ${team.name}`, body,
-    scripts: `<script>window.PORTAL_DATA = ${JSON.stringify(dataFile)};</script><script src="portal.js" defer></script>`,
+    scripts: `<script>window.PORTAL_DATA = ${JSON.stringify(dataFile)}; window.PORTAL_KEY = ${JSON.stringify(`${season.year}-${team.teamId}`)};</script><script src="portal.js" defer></script>`,
   });
 }
 

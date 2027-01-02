@@ -1,3 +1,47 @@
+// Recommended targets: the − button removes a player (locked out, or minused
+// in the game) from both lists, remembered in this browser; spares fill in.
+(function () {
+  var key = 'shadynasty:portal-removed:' + (window.PORTAL_KEY || location.pathname);
+  var tables = [].slice.call(document.querySelectorAll('table.rec'));
+  if (!tables.length) return;
+  function load() { try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; } }
+  function save(ids) { try { localStorage.setItem(key, JSON.stringify(ids)); } catch (e) { /* private mode */ } }
+  function apply() {
+    var removed = load();
+    tables.forEach(function (t) {
+      var max = Number(t.getAttribute('data-show')) || 15;
+      var n = 0;
+      var gone = 0;
+      [].slice.call(t.tBodies[0].rows).forEach(function (tr) {
+        var out = removed.indexOf(tr.getAttribute('data-id')) >= 0;
+        if (out) gone++;
+        var show = !out && n < max;
+        if (show) n++;
+        tr.hidden = !show;
+      });
+      var section = t.closest('section');
+      var note = section && section.querySelector('.removed-note');
+      if (note) {
+        note.hidden = !gone;
+        note.querySelector('.n-removed').textContent = gone + (gone === 1 ? ' player removed' : ' players removed');
+      }
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button.remove');
+    if (b) {
+      var ids = load();
+      var id = b.getAttribute('data-id');
+      if (ids.indexOf(id) < 0) ids.push(id);
+      save(ids);
+      apply();
+      return;
+    }
+    if (e.target.closest && e.target.closest('button.restore')) { save([]); apply(); }
+  });
+  apply();
+})();
+
 // Transfer portal board: filters, sorting and paging over the rows in PORTAL_DATA.
 (function () {
   var PAGE = 50;
