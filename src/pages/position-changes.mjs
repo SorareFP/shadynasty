@@ -49,8 +49,8 @@ export function changesSection(changes) {
   <h3>Offensive line</h3>
   ${changesTable(groups.OL, kinds.OL)}
   ${toTE ? crossoverTable(toTE.list, toTE.weakest, { title: 'Big receivers who could play tight end', what: 'tight end',
-    who: `Only receivers who don't start at receiver, stand 6'${BIG_WR.height - 72}" or taller, weigh ${BIG_WR.weight} lb or more and have ${BIG_WR.maxSpeed} speed or less are considered.`,
-    none: `None of your backup receivers is big and slow enough (6'${BIG_WR.height - 72}"+, ${BIG_WR.weight}+ lb, ${BIG_WR.maxSpeed} speed or less) and a better fit there.`, extra: feet }) : ''}
+    who: `Only receivers who don't start at receiver, stand 6'${BIG_WR.height - 72}" or taller and weigh ${BIG_WR.weight} lb or more are considered.`,
+    none: `None of your backup receivers is big enough (6'${BIG_WR.height - 72}"+, ${BIG_WR.weight}+ lb) and a better fit there.`, extra: feet }) : ''}
   <h3>Defensive ends</h3>
   <p class="muted small">The Tite sets its edges with the on-ball linebackers (SAM and WILL), not ends, so ends move inside to DT. An end who starts on the ball moves to linebacker instead. An end lighter than ${LIGHT_END} lb moving inside is only an option.</p>
   ${changesTable(groups.DE, kinds.DE)}

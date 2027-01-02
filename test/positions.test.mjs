@@ -118,7 +118,7 @@ test('defensive ends move inside to DT; a light one only as an option', () => {
   assert.ok(!groups.LB.some((p) => p.name.endsWith('End')));
 });
 
-test('fast linebackers are suggested at safety and big, slower backup receivers at tight end', () => {
+test('fast linebackers are suggested at safety and big backup receivers at tight end', () => {
   const { toSafety, toTE } = positionChanges(system);
   assert.equal(toSafety.list[0].name, 'Fast Backer');
   assert.ok(!toSafety.list.some((c) => c.name.startsWith('Backer')));

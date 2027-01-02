@@ -44,8 +44,8 @@ const SLOT_KIND = { LT: 'tackle', RT: 'tackle', LG: 'guard', RG: 'guard', C: 'ce
 const SLOT_POSITION = { LT: 'LT', RT: 'RT', LG: 'LG', RG: 'RG', C: 'C', JACK: 'SAM', WILL: 'WILL', MIKE1: 'MIKE', MIKE2: 'MIKE' };
 
 const MIN_GAIN = 2;
-// A receiver this big and no faster than this is worth a look at tight end.
-export const BIG_WR = { height: 74, weight: 195, maxSpeed: 86 };
+// A receiver this big is worth a look at tight end.
+export const BIG_WR = { height: 74, weight: 195 };
 // A linebacker this fast is worth a look at safety.
 export const FAST_LB = { each: 85, total: 172 };
 
@@ -166,9 +166,9 @@ export function positionChanges(roster, portalIds = new Set()) {
 
   // Interior tackles take double teams, so only players of 250 pounds or more are considered.
   const dt = crossover(['NT', 'DT1', 'DT2'], (p) => ['OL', 'LB', 'TE'].includes(p.position) && (p.weightPounds ?? 0) >= 250);
-  // Big, slower receivers who aren't starting receivers.
+  // Big receivers who aren't starting receivers.
   const te = crossover(['TE'], (p) => p.position === 'WR' && !startsAtWr(p)
-    && (p.heightInches ?? 0) >= BIG_WR.height && (p.weightPounds ?? 0) >= BIG_WR.weight && (p.ratings?.PSPD ?? 99) <= BIG_WR.maxSpeed);
+    && (p.heightInches ?? 0) >= BIG_WR.height && (p.weightPounds ?? 0) >= BIG_WR.weight);
   // Linebackers with safety speed: both speed and acceleration around 87.
   const safety = crossover(['FS', 'SS'], (p) => p.position === 'LB'
     && (p.ratings?.PSPD ?? 0) >= FAST_LB.each && (p.ratings?.PACC ?? 0) >= FAST_LB.each
