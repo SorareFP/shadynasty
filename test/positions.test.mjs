@@ -81,3 +81,47 @@ test('a starter who also backs up another spot is reported where he starts', () 
   const olStarters = changes.groups.OL.filter((x) => x.spot?.string === 1).map((x) => x.spot.key).sort();
   assert.deepEqual(olStarters, ['C', 'LG', 'LT', 'RG', 'RT']);
 });
+
+// A fuller defense and receiver room for the system-fit moves.
+const player = (id, name, position, positionCode, ratings, extra = {}) => ({
+  playerId: id, name, position, positionCode, year: 'SO', overall: 75, heightInches: 74, weightPounds: 230, ratings, ...extra,
+});
+const all = (v, more = {}) => ({
+  PSPD: v, PACC: v, PAGI: v, CODR: v, PSTR: v, PAWR: v, PJMP: v, PCTH: v, PLCI: v, PLSC: v, PRRS: v, PRRM: v, PRRD: v,
+  PLRL: v, PBSG: v, PLPM: v, PTAK: v, PLPU: v, PLHT: v, PLZC: v, PLMC: v, PLPE: v, PLPR: v, PRBK: v, ...more,
+});
+const system = {
+  players: [
+    player('d1', 'Heavy End', 'DL', 10, all(80), { weightPounds: 270 }),
+    player('d2', 'Light End', 'DL', 11, all(75), { weightPounds: 225 }),
+    player('d3', 'Nose', 'DL', 12, all(85), { weightPounds: 310 }),
+    player('d4', 'Tackle', 'DL', 12, all(84), { weightPounds: 295 }),
+    player('d5', 'Tackle Two', 'DL', 12, all(83), { weightPounds: 295 }),
+    ...['SAM', 'WILL', 'MIKE', 'MIKE'].map((_, i) => player(`l${i}`, `Backer ${i}`, 'LB', [13, 15, 14, 14][i], all(86, { PSPD: 75, PACC: 75 }))),
+    player('l9', 'Fast Backer', 'LB', 14, all(86, { PSPD: 88, PACC: 88 })),
+    player('s1', 'Slow Safety', 'S', 17, all(65)),
+    player('s2', 'Safety Two', 'S', 18, all(70)),
+    ...[0, 1, 2, 3].map((i) => player(`w${i}`, `Receiver ${i}`, 'WR', 3, all(90, { PSPD: 92 }), { heightInches: 72, weightPounds: 185 })),
+    player('w9', 'Big Slow Receiver', 'WR', 3, all(82, { PSPD: 80 }), { heightInches: 77, weightPounds: 220 }),
+    player('t1', 'Weak Tight End', 'TE', 4, all(60)),
+  ],
+};
+
+test('defensive ends move inside to DT; a light one only as an option', () => {
+  const { groups } = positionChanges(system);
+  const heavy = groups.DE.find((p) => p.name === 'Heavy End');
+  const light = groups.DE.find((p) => p.name === 'Light End');
+  assert.equal(heavy.to, 'DT');
+  assert.equal(heavy.optional, false);
+  assert.equal(light.to, 'DT');
+  assert.equal(light.optional, true);
+  assert.ok(!groups.LB.some((p) => p.name.endsWith('End')));
+});
+
+test('fast linebackers are suggested at safety and big, slower backup receivers at tight end', () => {
+  const { toSafety, toTE } = positionChanges(system);
+  assert.equal(toSafety.list[0].name, 'Fast Backer');
+  assert.ok(!toSafety.list.some((c) => c.name.startsWith('Backer')));
+  assert.equal(toTE.list[0].name, 'Big Slow Receiver');
+  assert.ok(!toTE.list.some((c) => c.name.startsWith('Receiver')));
+});

@@ -25,22 +25,36 @@ const KINDS = {
     { kind: 'center', label: 'Center', positions: ['C'], slot: slot('C') },
   ],
   LB: [
-    { kind: 'edge', label: 'On the ball (SAM/WILL)', positions: ['SAM', 'WILL', 'LEDG', 'REDG'], slot: slot('JACK') },
+    { kind: 'edge', label: 'On the ball (SAM/WILL)', positions: ['SAM', 'WILL'], slot: slot('JACK') },
     { kind: 'mike', label: 'Off the ball (MIKE)', positions: ['MIKE'], slot: slot('MIKE1') },
   ],
+  // Defensive ends. The Tite sets its edges with on-ball linebackers, so an
+  // end either moves inside to DT or, if he starts on the ball, to linebacker.
+  DE: [
+    { kind: 'edge', label: 'On the ball (SAM/WILL)', positions: [], slot: slot('JACK') },
+    { kind: 'nose', label: 'Nose', positions: [], slot: slot('NT') },
+    { kind: 'dt', label: '4i tackle', positions: ['DT'], slot: slot('DT1') },
+  ],
 };
+// An end lighter than this is still told to move inside, but only as an option.
+export const LIGHT_END = 240;
 // Spot in the lineup → kind of position.
 const SLOT_KIND = { LT: 'tackle', RT: 'tackle', LG: 'guard', RG: 'guard', C: 'center', JACK: 'edge', WILL: 'edge', MIKE1: 'mike', MIKE2: 'mike' };
 // The game position to switch to for each lineup spot.
 const SLOT_POSITION = { LT: 'LT', RT: 'RT', LG: 'LG', RG: 'RG', C: 'C', JACK: 'SAM', WILL: 'WILL', MIKE1: 'MIKE', MIKE2: 'MIKE' };
 
 const MIN_GAIN = 2;
+// A receiver this big and no faster than this is worth a look at tight end.
+export const BIG_WR = { height: 74, weight: 195, maxSpeed: 86 };
+// A linebacker this fast is worth a look at safety.
+export const FAST_LB = { each: 85, total: 172 };
 
 export const gamePosition = (p) => POSITION_CODES[p.positionCode] ?? p.position;
 
 function groupOf(p) {
   if (p.position === 'OL') return 'OL';
-  if (p.position === 'LB' || (p.position === 'DL' && (p.positionCode === 10 || p.positionCode === 11))) return 'LB';
+  if (p.position === 'LB') return 'LB';
+  if (p.position === 'DL' && (p.positionCode === 10 || p.positionCode === 11)) return 'DE';
   return null;
 }
 
@@ -67,7 +81,7 @@ export function positionChanges(roster, portalIds = new Set()) {
   const nextIds = new Set(chart.slots.flatMap((s) => s.players.map((p) => String(p.playerId))));
   const leaving = (p) => String(p.year ?? '').startsWith('SR') || (portalIds.has(String(p.playerId)) && !p.transferFrom);
 
-  const groups = { OL: [], LB: [] };
+  const groups = { OL: [], LB: [], DE: [] };
   for (const p of players) {
     const group = groupOf(p);
     if (!group || leaving(p)) continue;
@@ -84,7 +98,23 @@ export function positionChanges(roster, portalIds = new Set()) {
     let to = null;
     let why = null;
     let optional = false;
-    if (spot && spot.string === 1 && spotKind && spotKind !== currentKind) {
+    const round = (v) => Math.round(v * 10) / 10;
+    if (group === 'DE') {
+      if (spot && spot.string === 1 && (spot.key === 'JACK' || spot.key === 'WILL')) {
+        to = SLOT_POSITION[spot.key];
+        why = `Starts on the ball at ${spot.label.toLowerCase()}, a linebacker spot in the Tite`;
+      } else {
+        to = 'DT';
+        const inside = Math.max(fits.nose, fits.dt);
+        why = spot && spot.string === 1
+          ? `Starts at ${spot.label.toLowerCase()} next season`
+          : `The Tite doesn't use ends on the edge; fits inside at ${inside} (${fits.dt >= fits.nose ? '4i' : 'nose'})`;
+        if ((p.weightPounds ?? 0) < LIGHT_END) {
+          optional = true;
+          why += `, but he is light for inside at ${p.weightPounds} lb`;
+        }
+      }
+    } else if (spot && spot.string === 1 && spotKind && spotKind !== currentKind) {
       to = SLOT_POSITION[spot.key];
       const gain = Math.round((fits[spotKind] - currentFit) * 10) / 10;
       optional = gain < MIN_GAIN;
@@ -99,32 +129,53 @@ export function positionChanges(roster, portalIds = new Set()) {
       playerId: String(p.playerId), name: p.name, year: p.year, next: nextYear(p.year), overall: p.overall ?? null,
       height: p.heightInches ?? null, weight: p.weightPounds ?? null,
       listed, fits, best: best.kind, spot, to, why, optional, inLineup: nextIds.has(String(p.playerId)),
-      keys: keys((KINDS[group].find((k) => k.kind === (spotKind ?? best.kind)) ?? best).slot, p),
+      keys: keys((group === 'DE'
+        ? KINDS.DE.find((k) => k.kind === (to === 'DT' ? (fits.dt >= fits.nose ? 'dt' : 'nose') : 'edge'))
+        : KINDS[group].find((k) => k.kind === (spotKind ?? best.kind)) ?? best).slot, p),
     });
   }
   for (const list of Object.values(groups)) {
     list.sort((a, b) => (a.spot ? a.spot.string : 9) - (b.spot ? b.spot.string : 9) || Math.max(...Object.values(b.fits)) - Math.max(...Object.values(a.fits)));
   }
 
-  // Players from other groups who would beat next season's weakest defensive tackle.
-  const dtSlots = ['NT', 'DT1', 'DT2'].map(slot);
-  const dtStarters = chart.slots.filter((s) => ['NT', 'DT1', 'DT2'].includes(s.key)).map((s) => ({ key: s.key, label: s.label, starter: s.players[0] ?? null }));
-  const weakest = dtStarters.reduce((a, s) => ((s.starter?.score ?? 0) < (a.starter?.score ?? 0) ? s : a));
-  const crossovers = players
-    // Interior tackles take double teams, so only players of 250 pounds or more are considered.
-    .filter((p) => !leaving(p) && ['OL', 'LB', 'TE'].includes(p.position) && (p.weightPounds ?? 0) >= 250)
-    .map((p) => {
-      const scored = dtSlots.map((s) => ({ s, score: slotScore(s, p) })).sort((a, b) => b.score - a.score)[0];
-      return {
-        playerId: String(p.playerId), name: p.name, listed: gamePosition(p), year: p.year, next: nextYear(p.year),
-        overall: p.overall ?? null, weight: p.weightPounds ?? null, spot: scored.s.label, score: scored.score,
-        gain: Math.round((scored.score - (weakest.starter?.score ?? 0)) * 10) / 10, keys: keys(scored.s, p),
-        startsAt: spotOf.get(String(p.playerId))?.string === 1 ? spotOf.get(String(p.playerId)).label : null,
-      };
-    })
-    .filter((c) => c.gain >= MIN_GAIN)
-    .sort((a, b) => b.gain - a.gain)
-    .slice(0, 5);
+  // Players from other groups who would beat the weakest starter at a spot.
+  const crossover = (slotKeys, eligible, limit = 5) => {
+    const slots = slotKeys.map(slot);
+    const starters = chart.slots.filter((x) => slotKeys.includes(x.key)).map((x) => ({ key: x.key, label: x.label, starter: x.players[0] ?? null }));
+    const weakest = starters.reduce((a, x) => ((x.starter?.score ?? 0) < (a.starter?.score ?? 0) ? x : a));
+    const list = players
+      .filter((p) => !leaving(p) && eligible(p))
+      .map((p) => {
+        const scored = slots.map((x) => ({ s: x, score: slotScore(x, p) })).sort((a, b) => b.score - a.score)[0];
+        const at = spotOf.get(String(p.playerId));
+        return {
+          playerId: String(p.playerId), name: p.name, listed: gamePosition(p), year: p.year, next: nextYear(p.year),
+          overall: p.overall ?? null, weight: p.weightPounds ?? null, height: p.heightInches ?? null,
+          speed: p.ratings?.PSPD ?? null, acceleration: p.ratings?.PACC ?? null,
+          spot: scored.s.label, score: scored.score,
+          gain: Math.round((scored.score - (weakest.starter?.score ?? 0)) * 10) / 10, keys: keys(scored.s, p),
+          startsAt: at?.string === 1 ? at.label : null,
+        };
+      })
+      .filter((c) => c.gain >= MIN_GAIN)
+      .sort((a, b) => b.gain - a.gain)
+      .slice(0, limit);
+    return { list, weakest, starters };
+  };
+  const startsAtWr = (p) => { const at = spotOf.get(String(p.playerId)); return at?.string === 1 && ['X', 'Y', 'Z', 'H'].includes(at.key); };
 
-  return { groups, crossovers, dtStarters, weakest, kinds: KINDS };
+  // Interior tackles take double teams, so only players of 250 pounds or more are considered.
+  const dt = crossover(['NT', 'DT1', 'DT2'], (p) => ['OL', 'LB', 'TE'].includes(p.position) && (p.weightPounds ?? 0) >= 250);
+  // Big, slower receivers who aren't starting receivers.
+  const te = crossover(['TE'], (p) => p.position === 'WR' && !startsAtWr(p)
+    && (p.heightInches ?? 0) >= BIG_WR.height && (p.weightPounds ?? 0) >= BIG_WR.weight && (p.ratings?.PSPD ?? 99) <= BIG_WR.maxSpeed);
+  // Linebackers with safety speed: both speed and acceleration around 87.
+  const safety = crossover(['FS', 'SS'], (p) => p.position === 'LB'
+    && (p.ratings?.PSPD ?? 0) >= FAST_LB.each && (p.ratings?.PACC ?? 0) >= FAST_LB.each
+    && (p.ratings?.PSPD ?? 0) + (p.ratings?.PACC ?? 0) >= FAST_LB.total);
+  const crossovers = dt.list;
+  const dtStarters = dt.starters;
+  const weakest = dt.weakest;
+
+  return { groups, crossovers, dtStarters, weakest, toTE: te, toSafety: safety, kinds: KINDS };
 }
