@@ -1,6 +1,6 @@
 import { esc, layout, scroll, num, portalFile, DASH } from '../html.mjs';
 import { currentTeams, activeSeason, POSITION_TARGETS } from '../model.mjs';
-import { portalBoard, bestTargets, slotFamily } from '../portal.mjs';
+import { portalBoard, bestTargets, bestValue, slotFamily } from '../portal.mjs';
 import { SLOTS } from '../depth.mjs';
 
 const height = (inches) => (inches ? `${Math.floor(inches / 12)}'${inches % 12}"` : DASH);
@@ -27,6 +27,22 @@ function targetsTable(rows, team) {
   <td>${listCell(r)}</td>
   <td class="n">${esc(r.stars)}★</td>
   <td class="n">${r.nil == null ? '—' : esc(r.nil)}</td></tr>`).join('')}</tbody></table>`);
+}
+
+function valueTable(rows, team) {
+  if (!rows.length) return `<p class="muted">No cheap player who lists ${esc(team)} would start for you yet.</p>`;
+  return scroll(`<table class="compact depth">
+<thead><tr><th>Player</th><th class="n">OVR</th><th>Dev</th><th>Spot</th><th class="n">Upgrade</th><th class="n">NIL</th><th>${esc(team)} on his list</th><th class="n">Stars</th><th class="n" title="Upgrade + dev bonus + odds bonus − NIL ÷ 10">Value</th></tr></thead>
+<tbody>${rows.map((r) => `<tr>
+  ${playerCell(r)}
+  <td class="n">${esc(r.overall)}</td>
+  <td>${esc(r.dev)}</td>
+  <td class="names">${esc(r.slotLabel)}${r.replaces ? `<br><span class="muted small">over ${esc(r.replaces)}</span>` : ''}</td>
+  <td class="n">${upgradeCell(r.upgrade)}</td>
+  <td class="n">${r.nil == null ? DASH : esc(r.nil)}</td>
+  <td>${listCell(r)}</td>
+  <td class="n">${esc(r.stars)}★</td>
+  <td class="n"><strong>${num(r.value, 1)}</strong></td></tr>`).join('')}</tbody></table>`);
 }
 
 function holesTable(holes) {
@@ -77,6 +93,7 @@ export function render(archive, teamId, dataFile) {
   const listed = board.rows.filter((r) => r.listed).length;
   const committed = board.rows.filter((r) => r.committed).length;
   const targets = bestTargets(board);
+  const values = bestValue(board);
   const body = `<header class="page-head">
   <h1>Transfer portal: ${esc(team.name)}</h1>
   <p class="muted small">${esc(board.capture.stage?.label)} · ${board.rows.length.toLocaleString('en-US')} players · ${listed} list ${esc(team.name)}${committed ? ` · ${committed} committed` : ''}${others.length ? ` · Other teams: ${others.map((t) => `<a href="${portalFile(t)}">${esc(t.name)}</a>`).join(', ')}` : ''}</p>
@@ -88,6 +105,11 @@ export function render(archive, teamId, dataFile) {
   <h2>Best targets</h2>
   <p class="muted small">Players who list ${esc(team.name)} among their schools, haven't committed, and would start for you. "#3 (44)" means ${esc(team.name)} is third on his list, with 44 influence; the higher the number, the more he likes you. Fit and upgrade compare everyone as they should be next season, with this offseason's growth projected from dev trait and class.</p>
   ${targetsTable(targets, team.name)}
+</section>
+<section id="value">
+  <h2>Best value</h2>
+  <p class="muted small">The most for the least: players who would start for you, ask for 25 NIL or less, and list ${esc(team.name)}. <strong>Value</strong> adds his upgrade, a bonus for dev trait (Impact +1.5, Star +3.5, Elite +5) and a bonus for your odds (first on his list +3, second +2, third +1.5, fourth or fifth +0.5), and takes off a point for every 10 NIL. No more than two players per spot.</p>
+  ${valueTable(values, team.name)}
 </section>
 <section id="portal">
   <h2>Whole portal</h2>

@@ -195,6 +195,32 @@ export function portalBoard(season, teamId) {
 }
 
 // Players worth chasing: a real upgrade, the team is on his list, and he hasn't committed elsewhere.
+// Best value: starters for next season who come cheap, with a good dev trait
+// and good odds of signing. Value = upgrade + dev bonus + odds bonus - NIL/10,
+// so a point of upgrade is worth 10 NIL, a Star trait about 3.5 points and
+// being first on his list 3. At most two players per spot, so one deep
+// position can't fill the list.
+const DEV_BONUS = { 0: 0, 1: 1.5, 2: 3.5, 3: 5 };
+const oddsBonus = (rank) => (rank === 1 ? 3 : rank === 2 ? 2 : rank === 3 ? 1.5 : rank && rank <= 5 ? 0.5 : 0);
+export const valueScore = (r) => (r.upgrade ?? 0) + (DEV_BONUS[r.devId] ?? 0) + oddsBonus(r.myRank) - (r.nil ?? 0) / 10;
+
+export function bestValue(board, { limit = 15, min = 2, maxNil = 25, perSpot = 2 } = {}) {
+  const picks = [];
+  const bySpot = {};
+  const pool = (board?.rows ?? [])
+    .filter((r) => r.listed && !r.committed && (r.upgrade ?? 0) >= min && (r.nil ?? 0) <= maxNil)
+    .map((r) => ({ ...r, value: valueScore(r) }))
+    .sort((a, b) => b.value - a.value || b.upgrade - a.upgrade);
+  for (const r of pool) {
+    const spot = slotFamily(r.slot) ?? r.slot;
+    if ((bySpot[spot] ?? 0) >= perSpot) continue;
+    bySpot[spot] = (bySpot[spot] ?? 0) + 1;
+    picks.push(r);
+    if (picks.length >= limit) break;
+  }
+  return picks;
+}
+
 export function bestTargets(board, { limit = 25, min = 2 } = {}) {
   return (board?.rows ?? [])
     .filter((r) => r.listed && !r.committed && (r.upgrade ?? 0) >= min)

@@ -219,3 +219,27 @@ test('transfers listed by name join the incoming list, matched to the portal loo
   const ids = incoming.map((p) => p.playerId);
   assert.equal(new Set(ids).size, ids.length);
 });
+
+test('best value: cheap starters first, dev and odds break ties, two per spot at most', async () => {
+  const { bestValue, valueScore } = await import('../src/portal.mjs');
+  const row = (name, o) => ({ name, listed: true, committed: null, upgrade: 5, devId: 0, myRank: 8, nil: 0, slot: 'dt1', ...o });
+  const board = { rows: [
+    row('Cheap', { slot: 'nt' }),
+    row('Pricey', { slot: 'nt', upgrade: 8, nil: 50 }),
+    row('Star', { slot: 'cb', devId: 2 }),
+    row('Favorite', { slot: 'fs', myRank: 1 }),
+    row('Third DT', { slot: 'dt1', upgrade: 4 }),
+    row('DT A', { slot: 'dt1', upgrade: 6 }),
+    row('DT B', { slot: 'dt2', upgrade: 5.5 }),
+    row('Committed', { slot: 'ss', committed: 'Alabama', upgrade: 20 }),
+    row('Not listed', { slot: 'ss', listed: false, upgrade: 20 }),
+    row('Bench', { slot: 'ss', upgrade: 1 }),
+  ] };
+  const picks = bestValue(board).map((r) => r.name);
+  assert.ok(!picks.includes('Pricey'), 'over the NIL cap');
+  assert.ok(!picks.includes('Committed') && !picks.includes('Not listed') && !picks.includes('Bench'));
+  assert.ok(!picks.includes('Third DT'), 'two per spot: dt1 and dt2 are one spot');
+  assert.ok(picks.indexOf('Star') < picks.indexOf('Cheap'));
+  assert.ok(picks.indexOf('Favorite') < picks.indexOf('Cheap'));
+  assert.equal(valueScore({ upgrade: 10, devId: 2, myRank: 1, nil: 20 }), 10 + 3.5 + 3 - 2);
+});
